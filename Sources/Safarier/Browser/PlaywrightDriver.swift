@@ -1,5 +1,6 @@
 import AppKit
 import WebKit
+import JavaScriptCore
 
 /// A persistent context over the worker's inherited Playwright pipe. Ordinary sessions never create one.
 @MainActor
@@ -16,6 +17,7 @@ final class PlaywrightDriver {
     private var pages: [String: BrowserWindowController] = [:]
     private var reportedURLs: [String: String] = [:]
     private var initialized = false
+    private lazy var parser = JSContext()
 
     private final class Visit {
         let page: ObjectIdentifier
@@ -164,6 +166,7 @@ final class PlaywrightDriver {
     }
 
     func loaded(_ controller: BrowserWindowController) {
+        reportURL(controller)
         guard let id = pageID(controller) else { return }
         for state in ["domcontentloaded", "load"] { event("frame@" + id, "loadstate", ["add": state]) }
     }
@@ -224,6 +227,9 @@ final class PlaywrightDriver {
     private func navigate(_ tab: BrowserWindowController, _ method: String, _ p: Message, _ deadline: Date) async throws -> Message {
         let view = tab.webView
         let previousURL = view.url
+        let list = view.backForwardList
+        var expectedItem: WKBackForwardListItem?
+        var repeatedFragment = false
         let navigation: WKNavigation?
         let waitUntil = p["waitUntil"] as? String ?? "load"
         guard waitUntil != "networkidle" else { throw Failure("Safarier does not expose networkidle") }
@@ -232,9 +238,14 @@ final class PlaywrightDriver {
             guard let raw = p["url"] as? String, let url = URL(string: raw),
                   ["http", "https"].contains(url.scheme?.lowercased()), url.host != nil,
                   tab.load(url, referer: p["referer"] as? String) else { throw Failure("Navigation refused") }
+            repeatedFragment = url.fragment != nil && url == previousURL
             navigation = tab.managedNavigation
-        case "goBack": navigation = view.goBack()
-        default: navigation = view.goForward()
+        case "goBack":
+            expectedItem = list.backItem
+            navigation = view.goBack()
+        default:
+            expectedItem = list.forwardItem
+            navigation = view.goForward()
         }
         guard let navigation else { return [:] }
         // isLoading may still be false before WebKit starts a provisional load.
@@ -244,7 +255,10 @@ final class PlaywrightDriver {
         defer { visits[navigation] = nil }
         while visit.result == nil {
             guard pageID(tab) != nil else { throw Failure("Page closed") }
-            if !visit.provisional, !view.isLoading, view.url != previousURL, view.url != nil {
+            // pushState may create multiple entries with the exact same URL.
+            let traversed = expectedItem != nil && list.currentItem === expectedItem
+            if !visit.provisional, !view.isLoading, view.url != nil,
+               view.url != previousURL || traversed || repeatedFragment {
                 reportURL(tab)
                 return [:]
             }
@@ -298,6 +312,26 @@ extension PlaywrightDriver {
     private func evaluate(_ view: WKWebView, _ p: Message) async throws -> Message {
         guard let expression = p["expression"] as? String else { throw Failure("Missing expression") }
         let argument = (p["arg"] as? Message)?["value"] ?? ["v": "undefined"]
+        // Parse without executing. WebKit evaluates the command once, even if the
+        // command itself throws SyntaxError. Never ask the page to compile a string.
+        let code = expression.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ";")))
+        let wrapped = "(\n\(code)\n)"
+        guard let parser, let script = JSStringCreateWithCFString(wrapped as CFString) else {
+            throw Failure("JavaScript parser unavailable")
+        }
+        defer { JSStringRelease(script) }
+        var bindings: Message = ["argument": argument]
+        let resultCode: String
+        if JSCheckScriptSyntax(parser.jsGlobalContextRef, script, nil, 1, nil) {
+            resultCode = wrapped
+        } else {
+            // Script evaluation supplies the completion value of a statement list.
+            // Block scope keeps repeated let/const declarations local to this call.
+            let result = try await view.evaluateJavaScript("{\n\(expression)\n}")
+            guard let result else { return ["value": ["v": "undefined"]] }
+            bindings["completionValue"] = result
+            resultCode = "completionValue"
+        }
         let source = """
         const refs = new Map();
         function decode(x) {
@@ -326,15 +360,10 @@ extension PlaywrightDriver {
             if (Array.isArray(v)) return {id, a:v.map(encode)};
             return {id, o:Object.entries(v).map(([k,item]) => ({k,v:encode(item)}))};
         }
-        // Evaluate as a Script, so statement lists return their completion value.
-        // Anonymous functions need expression context, unlike an arrow function.
-        const code = expression.trim();
-        const script = /^(async\\s+)?function\\b/.test(code)
-            ? '(' + code.replace(/;+$/, '') + '\\n)' : code;
-        const result = (0, eval)(script);
+        const result = \(resultCode);
         return encode(await (typeof result === 'function' ? result(decode(argument)) : result));
         """
-        let value = try await view.callAsyncJavaScript(source, arguments: ["expression": expression, "argument": argument], in: nil, contentWorld: .page)
+        let value = try await view.callAsyncJavaScript(source, arguments: bindings, in: nil, contentWorld: .page)
         return ["value": value ?? ["v": "undefined"]]
     }
 

@@ -15,10 +15,25 @@ driver = importlib.import_module("mcp-controller.service.supervisors.safari_play
 fixture = runpy.run_path(str(Path(__file__).with_name("smoke-test-package.py")))
 
 
+class NavigationSite(fixture["Site"]):
+    def do_GET(self):
+        if self.path not in ("/landing", "/policy"):
+            return super().do_GET()
+        page = b"<!doctype html><title>Navigation</title>"
+        if self.path == "/landing":
+            page += b"<script>history.replaceState({}, '', '/dashboard')</script>"
+        self.send_response(200)
+        if self.path == "/policy":
+            self.send_header("Content-Security-Policy", "script-src 'self'")
+        self.send_header("Content-Length", str(len(page)))
+        self.end_headers()
+        self.wfile.write(page)
+
+
 async def verify():
     with tempfile.TemporaryDirectory() as root:
         os.environ["SAFARIER_HOME"] = root
-        site = fixture["serve"](fixture["Site"])
+        site = fixture["serve"](NavigationSite)
         other = fixture["serve"](fixture["Site"])
         proxy = fixture["serve"](fixture["Socks"])
         config = dict(profile_id=str(uuid.uuid4()), profile_ref="sdk", relay_port=proxy.server_address[1])
@@ -76,6 +91,20 @@ async def verify():
                 assert len(context.pages) == 2
                 await second.close()
                 assert len(context.pages) == 1
+
+                await page.goto(url + "pushed#section", timeout=2500)
+                assert page.url == url + "pushed#section"
+                await page.evaluate("history.pushState({modal: 1}, '', location.href)")
+                await page.go_back(timeout=2500)
+                assert await page.evaluate("history.state?.modal ?? 0") == 0
+                await page.go_forward(timeout=2500)
+                assert await page.evaluate("history.state.modal") == 1
+                await page.goto(url + "landing", timeout=5000)
+                assert page.url == url + "dashboard", page.url
+                await page.goto(url + "policy", timeout=5000)
+                assert await page.evaluate("document.title;") == "Navigation"
+                assert await page.evaluate("const name = document.title; name + ' test';") == "Navigation test"
+                assert await page.evaluate("async () => { await document.fonts.ready; return document.readyState; }") == "complete"
 
                 proxy.shutdown()
                 proxy.server_close()
