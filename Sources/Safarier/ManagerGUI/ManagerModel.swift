@@ -11,21 +11,15 @@ enum RunState {
     case running
 }
 
-/// profile 的出站：直连、独立代理，或订阅节点（启动时经 sing-box 转成本地 SOCKS5）。
 enum ProxyBinding {
     case direct
-    case localDirect(LocalDirectDisplayState)
-    case custom
+    case container(String)
     case proxy(ProxySettings)
     /// proxyID 指向的代理已经被删除。
     case missing(UUID)
-    case node(Subscription, SubscriptionNode)
-    /// 绑定的订阅被删了，或刷新后没有这个名字的节点了。
-    case missingNode(subscription: String?, node: String)
 }
 
 /// 图形管理器的状态。数据都在 SafarierWorkspace 的 JSON 里，这里只是读进来的副本；
-/// 命令行在别处改了数据，窗口回到前台时会重新读。
 @MainActor
 final class ManagerModel: ObservableObject {
     enum ProxyTestState: Equatable {
@@ -35,21 +29,13 @@ final class ManagerModel: ObservableObject {
         case failure(String)
     }
 
-    struct NodeTestKey: Hashable {
-        let subscriptionID: UUID
-        let nodeID: UUID
-    }
-
     enum Selection: Hashable {
         case profile(UUID)
-        case subscription(UUID)
         case proxy(UUID)
     }
 
     enum Sheet: Identifiable {
         case newProfile
-        case newSubscription
-        case renameSubscription(Subscription)
         case newProxy
         case editProxy(ProxySettings)
         case importCookies(Profile)
@@ -57,8 +43,6 @@ final class ManagerModel: ObservableObject {
         var id: String {
             switch self {
             case .newProfile: return "new-profile"
-            case .newSubscription: return "new-subscription"
-            case .renameSubscription(let subscription): return "rename-subscription-\(subscription.id.uuidString)"
             case .newProxy: return "new-proxy"
             case .editProxy(let proxy): return "edit-proxy-\(proxy.id.uuidString)"
             case .importCookies(let profile): return "import-cookies-\(profile.id.uuidString)"
@@ -69,7 +53,6 @@ final class ManagerModel: ObservableObject {
     enum Confirmation {
         case deleteProfile(Profile)
         case purgeProfile(Profile)
-        case deleteSubscription(Subscription)
         case deleteProxy(ProxySettings)
         case removeExtension(SafarierExtensionRecord)
     }
@@ -85,27 +68,16 @@ final class ManagerModel: ObservableObject {
     private let proxyTester: ProxyConnectionTester.Test
     private var proxyTestTasks: [UUID: Task<Void, Never>] = [:]
     @Published private(set) var proxyTests: [UUID: ProxyTestState] = [:]
-    private let nodeBatchTester: ProxyConnectionTester.NodeBatchTest
-    private var nodeTestTasks: [UUID: Task<Void, Never>] = [:]
-    private var nodeTestQueue: [UUID: [SubscriptionNode]] = [:]
-    private var nodeTestRuns: [UUID: UUID] = [:]
-    @Published private(set) var nodeTests: [NodeTestKey: ProxyTestState] = [:]
 
     @Published private(set) var profiles: [Profile] = [] { didSet { profileSearchCache.invalidate() } }
     @Published private(set) var proxies: [ProxySettings] = [] { didSet { profileSearchCache.invalidate() } }
-    @Published private(set) var subscriptions: [Subscription] = [] { didSet { profileSearchCache.invalidate() } }
     var profileSearchCache = ProfileSearchCache()
     /// Set by ⌘F, cleared by the search field once it has the focus.
     @Published var wantsSearchFocus = false
-    @Published var localNetworkSnapshot: NetworkStateSnapshot = NetworkStateSnapshot()
-    @Published var isRefreshingLocalNetworks = false
-    @Published var localNetworkExitIPs: [String: LocalNetworkExitIPState] = [:]
     @Published private(set) var userScripts: [SafarierUserScriptRecord] = []
     @Published private(set) var extensions: [SafarierExtensionRecord] = []
     @Published private(set) var running: Set<UUID> = []
     @Published private(set) var starting: Set<UUID> = []
-    /// 正在拉取的订阅。
-    @Published private(set) var refreshing: Set<UUID> = []
     /// 正在清理网站数据的 profile。
     @Published private(set) var purging: Set<UUID> = []
     @Published var selection: Selection?
@@ -136,67 +108,21 @@ final class ManagerModel: ObservableObject {
     }
 
     private var didCheckForUpdate = false
-    private var orphanCleanupTask: Task<Void, Never>?
-    let localNetworkSnapshotProvider: @Sendable () -> NetworkStateSnapshot
-    let localNetworkExitIPProber: @Sendable (NetworkServiceState, @escaping @Sendable () -> Bool) -> String?
-    var localNetworkRefreshTask: Task<Void, Never>?
-    var localNetworkRefreshGeneration: UInt64 = 0
-    var localNetworkExitIPTask: Task<Void, Never>?
-    var localNetworkExitIPGeneration: UInt64 = 0
-    var localNetworkExitIPFingerprints: [String: String] = [:]
-    var hasRequestedLocalNetworkExitIP = false
-    var pendingForceExitIPRefresh = false
     private var monitor: Timer?
     private var activationObserver: NSObjectProtocol?
     private var profilesSyncObserver: NSObjectProtocol?
 
     init(workspace: SafarierWorkspace, credentials: any CredentialStore = KeychainCredentialStore(),
-         proxyTester: @escaping ProxyConnectionTester.Test = { try await ProxyConnectionTester.check(proxy: $0, password: $1) },
-         nodeTester: ProxyConnectionTester.NodeTest? = nil,
-         nodeBatchTester: ProxyConnectionTester.NodeBatchTest? = nil,
-         localNetworkSnapshotProvider: (@Sendable () -> NetworkStateSnapshot)? = nil,
-         localNetworkExitIPProber: (@Sendable (NetworkServiceState) -> String?)? = nil,
-         syncInitialLocalNetworkSnapshot: Bool = false) {
+         proxyTester: @escaping ProxyConnectionTester.Test = { try await ProxyConnectionTester.check(proxy: $0, password: $1) }) {
         self.workspace = workspace
         self.credentials = credentials
         self.proxyTester = proxyTester
-        self.localNetworkSnapshotProvider = localNetworkSnapshotProvider ?? {
-            LocalNetworkInterfaceResolver.captureCurrentSnapshot()
-        }
-        if let localNetworkExitIPProber {
-            self.localNetworkExitIPProber = { service, _ in localNetworkExitIPProber(service) }
-        } else if localNetworkSnapshotProvider != nil || NSClassFromString("XCTestCase") != nil {
-            // 单元测试或注入模拟网卡快照但未显式注入公网探测器时，默认禁用真实外网探测。
-            self.localNetworkExitIPProber = { _, _ in nil }
-        } else {
-            self.localNetworkExitIPProber = { service, isCancelled in
-                LocalNetworkExitIPProber.probe(for: service, isCancelled: isCancelled)?.exitIP
-            }
-        }
-        if syncInitialLocalNetworkSnapshot {
-            self.localNetworkSnapshot = self.localNetworkSnapshotProvider()
-        }
-        if let nodeBatchTester { self.nodeBatchTester = nodeBatchTester }
-        else if let nodeTester {
-            self.nodeBatchTester = { nodes, update in
-                try await ProxyConnectionTester.checkConcurrently(nodes: nodes, using: nodeTester, update: update)
-            }
-        } else {
-            self.nodeBatchTester = { try await ProxyConnectionTester.check(nodes: $0, update: $1) }
-        }
         reload()
-        if !syncInitialLocalNetworkSnapshot {
-            refreshLocalNetworks()
-        }
-        selection = profiles.first.map { .profile($0.id) } ?? proxies.first.map { .proxy($0.id) } ?? subscriptions.first.map { .subscription($0.id) }
+        selection = profiles.first.map { .profile($0.id) } ?? proxies.first.map { .proxy($0.id) }
     }
 
     deinit {
-        orphanCleanupTask?.cancel()
-        localNetworkRefreshTask?.cancel()
-        localNetworkExitIPTask?.cancel()
         for task in proxyTestTasks.values { task.cancel() }
-        for task in nodeTestTasks.values { task.cancel() }
         monitor?.invalidate()
         if let activationObserver {
             NotificationCenter.default.removeObserver(activationObserver)
@@ -212,7 +138,6 @@ final class ManagerModel: ObservableObject {
         do {
             let profiles = try workspace.profiles.all()
             let proxies = try workspace.proxies.all()
-            let subscriptions = try workspace.subscriptions.all()
             for (id, editor) in profileEditors {
                 if let profile = profiles.first(where: { $0.id == id }) {
                     editor.receive(profile)
@@ -225,22 +150,8 @@ final class ManagerModel: ObservableObject {
                 let previous = Dictionary(uniqueKeysWithValues: self.proxies.map { ($0.id, $0) })
                 let current = Dictionary(uniqueKeysWithValues: proxies.map { ($0.id, $0) })
                 let changed = Set(previous.keys).union(current.keys).filter { previous[$0] != current[$0] }
-                // 前置变化也会改变出口代理的测试结果；只取消受影响的出口，不打断其它代理的测试。
                 for id in changed { cancelProxyTest(id) }
-                for exit in proxies where exit.upstream?.proxyID.map(changed.contains) == true { cancelProxyTest(exit.id) }
                 self.proxies = proxies
-            }
-            if subscriptions != self.subscriptions {
-                let previous = Dictionary(uniqueKeysWithValues: self.subscriptions.map { ($0.id, $0) })
-                for old in self.subscriptions where subscriptions.first(where: { $0.id == old.id })?.nodes != old.nodes {
-                    cancelNodeTests(subscriptionID: old.id)
-                    nodeTests = nodeTests.filter { $0.key.subscriptionID != old.id }
-                }
-                for exit in proxies {
-                    guard let id = exit.upstream?.subscriptionID else { continue }
-                    if previous[id] != subscriptions.first(where: { $0.id == id }) { cancelProxyTest(exit.id) }
-                }
-                self.subscriptions = subscriptions
             }
             let scripts = (try? workspace.userScriptRecords()) ?? []
             if scripts != self.userScripts { self.userScripts = scripts }
@@ -252,7 +163,6 @@ final class ManagerModel: ObservableObject {
         refreshRunningState()
         switch selection {
         case .profile(let id) where profile(id) == nil: selection = nil
-        case .subscription(let id) where subscription(id) == nil: selection = nil
         case .proxy(let id) where proxy(id) == nil: selection = nil
         default: break
         }
@@ -272,7 +182,6 @@ final class ManagerModel: ObservableObject {
         ) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.reload()
-                self?.refreshLocalNetworks()
             }
         }
         startObservingProfilesSync()
@@ -328,60 +237,19 @@ final class ManagerModel: ObservableObject {
     }
 
     func refreshRunningState() {
-        // 后台清理也会暂时持有 profile 锁；管理器自己的锁不能当成运行中的 Runner。
         let now = Set(profiles.map(\.id).filter {
             workspace.isRunning($0) && workspace.runnerPID($0) != getpid()
         })
         if now != running { running = now }
         if !starting.isDisjoint(with: now) { starting.subtract(now) }
-        guard orphanCleanupTask == nil else { return }
-        let idle = profiles.map(\.id).filter { !now.contains($0) && !starting.contains($0) }
-        guard !idle.isEmpty else { return }
-        // SIGTERM 的等待最多两秒；连同拿锁和进程身份核验一起放到后台，同一时间只清理一批。
-        orphanCleanupTask = Task.detached(priority: .utility) { [weak self, workspace] in
-            for id in idle {
-                guard !Task.isCancelled else { break }
-                SingboxProcessManager.reapOrphanIfIdle(profileID: id, workspace: workspace)
-            }
-            await self?.orphanCleanupFinished()
-        }
-    }
-
-    private func orphanCleanupFinished() {
-        orphanCleanupTask = nil
     }
 
     func profile(_ id: UUID) -> Profile? { profiles.first { $0.id == id } }
 
-    func subscription(_ id: UUID) -> Subscription? { subscriptions.first { $0.id == id } }
     func proxy(_ id: UUID) -> ProxySettings? { proxies.first { $0.id == id } }
 
     func profiles(using proxy: ProxySettings) -> [Profile] {
-        let exits = Set(proxies.filter { $0.upstream?.proxyID == proxy.id }.map(\.id))
-        return profiles.filter { $0.proxyID == proxy.id || $0.proxyID.map(exits.contains) == true }
-    }
-
-    func proxies(using proxy: ProxySettings) -> [ProxySettings] {
-        proxies.filter { $0.upstream?.proxyID == proxy.id }
-    }
-
-    func proxies(using subscription: Subscription) -> [ProxySettings] {
-        proxies.filter { $0.upstream?.subscriptionID == subscription.id }
-    }
-
-    func upstreamName(_ upstream: ProxyUpstream) -> String {
-        switch upstream {
-        case .proxy(let id): return proxy(id)?.name ?? L10n.text("前置代理已删除")
-        case .node(let id, let name):
-            guard let subscription = subscription(id) else { return L10n.text("前置订阅已删除") }
-            return subscription.nodes.contains(where: { $0.name == name }) ? name : L10n.text("前置节点已失效：%@", name)
-        case .custom: return L10n.text("自定义前置")
-        }
-    }
-
-    func connectionPath(_ proxy: ProxySettings) -> String {
-        proxy.upstream.map { L10n.text("%@ → %@ → 网站", upstreamName($0), proxy.name) }
-            ?? L10n.text("%@ → 网站", proxy.name)
+        profiles.filter { $0.proxyID == proxy.id }
     }
 
     func testProxy(_ proxy: ProxySettings) {
@@ -389,7 +257,7 @@ final class ManagerModel: ObservableObject {
         do {
             let records = try workspace.proxies.all()
             guard let current = records.first(where: { $0.id == proxy.id }) else { throw RepositoryError.notFound(proxy.id) }
-            let chain = try ProxyChainBuilder.resolve(current, in: workspace, credentials: credentials)
+            guard !current.needsReconfiguration else { throw ProxyConnectionError.connection }
             let password = current.username?.isEmpty == false ? try credentials.password(forKey: current.credentialKey) : nil
             if current.username?.isEmpty == false, password == nil { throw ProxyConnectionError.missingPassword }
             let tester = proxyTester
@@ -397,11 +265,7 @@ final class ManagerModel: ObservableObject {
             proxyTestTasks[current.id] = Task { @MainActor [weak self] in
                 let outcome: ProxyTestState?
                 do {
-                    if let chain {
-                        outcome = .success(try await ProxyConnectionTester.check(chain: chain, using: tester))
-                    } else {
-                        outcome = .success(try await tester(current, password))
-                    }
+                    outcome = .success(try await tester(current, password))
                 } catch is CancellationError {
                     outcome = nil
                 } catch {
@@ -410,27 +274,10 @@ final class ManagerModel: ObservableObject {
                 guard !Task.isCancelled, let self else { return }
                 // 仅当前未取消的任务负责收尾；旧任务不能清掉后来启动的测试。
                 defer { self.proxyTestTasks[current.id] = nil }
-                // CLI 或其它窗口在测试中修改了出口或前置代理时，丢弃旧快照的结果。只读一次代理文件；
-                // 前置直接与生成链路时捕获的快照比较，避免解析过程中刷新订阅后误用新节点作比较依据。
-                // 不重新解析链路或读取钥匙串。
                 let latest = try? self.workspace.proxies.all()
                 guard latest?.first(where: { $0.id == current.id }) == current else {
                     self.proxyTests[current.id] = nil
                     return
-                }
-                if case .proxy(let entry) = chain?.upstream,
-                   latest?.first(where: { $0.id == entry.id }) != entry {
-                    self.proxyTests[current.id] = nil
-                    return
-                }
-                if case .node(let subscriptionNode) = chain?.upstream, let id = current.upstream?.subscriptionID {
-                    let latestNode = try? self.workspace.subscriptions.record(id: id)?.nodes.first {
-                        $0.name == current.upstream?.nodeName
-                    }
-                    guard latestNode == subscriptionNode else {
-                        self.proxyTests[current.id] = nil
-                        return
-                    }
                 }
                 self.proxyTests[current.id] = outcome
             }
@@ -444,92 +291,9 @@ final class ManagerModel: ObservableObject {
         proxyTests[id] = nil
     }
 
-    func nodeTestState(subscriptionID: UUID, node: SubscriptionNode) -> ProxyTestState? {
-        nodeTests[NodeTestKey(subscriptionID: subscriptionID, nodeID: node.id)]
-    }
-
-    func isTestingNodes(subscriptionID: UUID) -> Bool {
-        nodeTests.contains { $0.key.subscriptionID == subscriptionID && ($0.value == .running || $0.value == .queued) }
-    }
-
-    /// 一次启动整批请求，完成一个就显示一个；打开节点选择器不会自动拨测。
-    func testNodes(_ nodes: [SubscriptionNode], subscriptionID: UUID) {
-        guard let current = try? workspace.subscriptions.record(id: subscriptionID) else { return }
-        for node in nodes where current.nodes.contains(node) {
-            let key = NodeTestKey(subscriptionID: subscriptionID, nodeID: node.id)
-            guard nodeTests[key] != .running, nodeTests[key] != .queued else { continue }
-            nodeTests[key] = .queued
-            nodeTestQueue[subscriptionID, default: []].append(node)
-        }
-        startQueuedNodeTests()
-    }
-
-    func cancelNodeTests(subscriptionID: UUID) {
-        nodeTestQueue[subscriptionID] = nil
-        nodeTestRuns[subscriptionID] = nil
-        // 等旧批次清理完再启动重试，避免连续取消累积后台辅助进程。
-        nodeTestTasks[subscriptionID]?.cancel()
-        nodeTests = nodeTests.filter {
-            $0.key.subscriptionID != subscriptionID || ($0.value != .running && $0.value != .queued)
-        }
-        startQueuedNodeTests()
-    }
-
-    private func startQueuedNodeTests() {
-        for subscriptionID in Array(nodeTestQueue.keys) where nodeTestTasks[subscriptionID] == nil {
-            guard let nodes = nodeTestQueue.removeValue(forKey: subscriptionID), !nodes.isEmpty else { continue }
-            let tester = nodeBatchTester
-            let run = UUID()
-            nodeTestRuns[subscriptionID] = run
-            for node in nodes { nodeTests[NodeTestKey(subscriptionID: subscriptionID, nodeID: node.id)] = .running }
-            nodeTestTasks[subscriptionID] = Task { @MainActor [weak self] in
-                var failure: ProxyTestState?
-                do {
-                    try await tester(nodes) { [weak self] id, result in
-                        await self?.receiveNodeTest(result, nodeID: id, nodes: nodes,
-                                                    subscriptionID: subscriptionID, run: run)
-                    }
-                } catch is CancellationError { }
-                catch { failure = .failure(DisplayText.describe(error)) }
-                guard let self else { return }
-                self.nodeTestTasks[subscriptionID] = nil
-                if self.nodeTestRuns[subscriptionID] == run {
-                    self.nodeTestRuns[subscriptionID] = nil
-                    let latest = try? self.workspace.subscriptions.record(id: subscriptionID)
-                    for node in nodes {
-                        let key = NodeTestKey(subscriptionID: subscriptionID, nodeID: node.id)
-                        if self.nodeTests[key] == .running {
-                            self.nodeTests[key] = latest?.nodes.contains(node) == true ? failure : nil
-                        }
-                    }
-                }
-                self.startQueuedNodeTests()
-            }
-        }
-    }
-
-    private func receiveNodeTest(_ result: Result<ProxyConnectionResult, Error>, nodeID: UUID,
-                                 nodes: [SubscriptionNode], subscriptionID: UUID, run: UUID) {
-        guard nodeTestRuns[subscriptionID] == run, let node = nodes.first(where: { $0.id == nodeID }) else { return }
-        let key = NodeTestKey(subscriptionID: subscriptionID, nodeID: nodeID)
-        guard nodeTests[key] == .running else { return }
-        // 刷新、删除或外部 CLI 修改后，旧节点的延迟不能覆盖新节点。
-        let latest = try? workspace.subscriptions.record(id: subscriptionID)
-        guard latest?.nodes.contains(node) == true else { nodeTests[key] = nil; return }
-        switch result {
-        case .success(let value): nodeTests[key] = .success(value)
-        case .failure(let error): nodeTests[key] = .failure(DisplayText.describe(error))
-        }
-    }
-
     /// 空密码表示保留已有密码；关闭认证才删除 Keychain 项。
     func saveProxyValidated(_ draft: ProxySettings, password: String?, isNew: Bool) async throws {
-        var checked = draft
-        if case .custom(let json) = draft.upstream {
-            let normalized = try await Task.detached { try CustomOutbound.checked(json) }.value
-            checked.upstream = .custom(normalized)
-        }
-        try saveProxy(checked, password: password, isNew: isNew)
+        try saveProxy(draft, password: password, isNew: isNew)
     }
 
     func saveProxy(_ draft: ProxySettings, password: String?, isNew: Bool) throws {
@@ -540,10 +304,7 @@ final class ManagerModel: ObservableObject {
         guard !proxy.name.isEmpty else { throw ProxyManagementError.emptyName }
         guard !proxy.host.isEmpty else { throw ProxyManagementError.emptyHost }
         if proxy.username?.isEmpty == true { throw ProxyManagementError.emptyUsername }
-        try workspace.validateProxyChain(proxy)
-        if case .custom(let json) = proxy.upstream {
-            proxy.upstream = .custom(try CustomOutbound.encoded(CustomOutbound.parse(json)))
-        }
+        try proxy.validate()
         // 仅在编辑已有且开启了认证的代理时读取旧密码，避免无认证代理触碰钥匙串。
         let existing = isNew ? nil : try workspace.proxies.record(id: proxy.id)
         let previous: String? = existing?.username?.isEmpty == false
@@ -552,12 +313,10 @@ final class ManagerModel: ObservableObject {
         let next = proxy.username == nil ? nil : password ?? previous
         if proxy.username != nil, next?.isEmpty != false { throw ProxyManagementError.missingPassword }
         try withProxyPassword(next, previous: previous, key: proxy.credentialKey) {
-            if isNew { try workspace.insertProxy(proxy) }
-            else { try workspace.updateProxy(proxy) }
+            if isNew { try workspace.proxies.insert(proxy) }
+            else { try workspace.proxies.update(proxy) }
         }
         cancelProxyTest(proxy.id)
-        // 只改密码时记录不变，reload 看不出来；以它为前置的出口要在这里取消。
-        for exit in proxies where exit.upstream?.proxyID == proxy.id { cancelProxyTest(exit.id) }
         reload()
         selection = .proxy(proxy.id)
     }
@@ -566,15 +325,9 @@ final class ManagerModel: ObservableObject {
         // 使用最新磁盘记录，避免侧边栏尚未刷新时删除仍被环境引用的代理。
         let users = try workspace.profiles.all().filter { $0.proxyID == proxy.id }
         guard users.isEmpty else { throw ProxyManagementError.inUse(users.map(\.name)) }
-        let exits = try workspace.proxies(usingProxyID: proxy.id)
-        guard exits.isEmpty else { throw ProxyManagementError.usedAsUpstream(exits.map(\.name)) }
         let previous = try credentials.password(forKey: proxy.credentialKey)
         try withProxyPassword(nil, previous: previous, key: proxy.credentialKey) {
-            // 初次检查后其它进程仍可能保存引用；必须在删除的同一把文件锁内重新检查。
-            _ = try workspace.proxies.delete(id: proxy.id) { records in
-                let exits = records.filter { $0.upstream?.proxyID == proxy.id }
-                guard exits.isEmpty else { throw ProxyManagementError.usedAsUpstream(exits.map(\.name)) }
-            }
+            _ = try workspace.proxies.delete(id: proxy.id)
         }
         cancelProxyTest(proxy.id)
         reload()
@@ -611,18 +364,10 @@ final class ManagerModel: ObservableObject {
 
     func proxyBinding(for profile: Profile) -> ProxyBinding {
         switch profile.outbound {
-        case .direct(let bypass, let pinned):
-            return bypass ? localDirectProxyBinding(for: pinned) : .direct
-        case .customSingbox:
-            return .custom
-        case .subscriptionNode(let subscriptionID, let name):
-            guard let subscription = subscription(subscriptionID) else { return .missingNode(subscription: nil, node: name) }
-            guard let node = subscription.nodes.first(where: { $0.name == name }) else {
-                return .missingNode(subscription: subscription.name, node: name)
-            }
-            return .node(subscription, node)
+        case .direct: return profile.needsNetworkSelection ? .missing(profile.id) : .direct
+        case .container(let name): return .container(name)
         case .proxy(let id):
-            return proxies.first { $0.id == id }.map(ProxyBinding.proxy) ?? .missing(id)
+            return (profile.managedProxy ?? proxy(id)).map(ProxyBinding.proxy) ?? .missing(id)
         }
     }
 
@@ -630,61 +375,11 @@ final class ManagerModel: ObservableObject {
 
     func launch(_ profile: Profile) {
         guard requireSavedProfile(profile), runState(profile.id) == .stopped else { return }
+        guard !profile.isManaged, !profile.needsNetworkSelection else {
+            message = Message(title: profile.name, detail: profile.isManaged ? L10n.text("请通过 MCP 启动此环境。") : L10n.text("请重新选择出站方式。"))
+            return
+        }
         starting.insert(profile.id)
-        let cleanup = orphanCleanupTask
-        let needsLocalRecheck: Bool = {
-            if case .direct(true, _) = profile.outbound { return true }
-            return false
-        }()
-        if cleanup != nil || needsLocalRecheck {
-            // 清理等待或本机物理网卡实时复检均放到后台，不阻塞主线程；回到主线程后再次核验草稿与状态。
-            Task { @MainActor [weak self] in
-                if let cleanup { await cleanup.value }
-                guard let self else { return }
-                guard let current = self.profile(profile.id) else {
-                    self.starting.remove(profile.id)
-                    return
-                }
-                if case .direct(true, _) = current.outbound {
-                    let freshSnapshot = await self.refreshLocalNetworksAsync()
-                    // 异步采快照期间用户可能修改或删除了环境，回到主线程后须重取最新记录再核验。
-                    guard let latest = self.profile(profile.id) else {
-                        self.starting.remove(profile.id)
-                        return
-                    }
-                    if case .direct(true, let pinned) = latest.outbound {
-                        do {
-                            _ = try LocalNetworkInterfaceResolver.resolve(from: freshSnapshot, pinned: pinned)
-                        } catch {
-                            self.starting.remove(latest.id)
-                            self.report(L10n.text("无法启动「%@」", latest.name), error)
-                            return
-                        }
-                    }
-                    self.launchRunner(latest)
-                } else {
-                    self.launchRunner(current)
-                }
-            }
-        } else {
-            launchRunner(profile)
-        }
-    }
-
-    private func launchRunner(_ profile: Profile) {
-        // 清理等待期间仍可编辑配置，真正启动前再次检查草稿。
-        guard requireSavedProfile(profile) else {
-            starting.remove(profile.id)
-            return
-        }
-        // Runner 找不到 sing-box 也会失败退出，这里先拦下来，提示更直接。
-        let singbox = SingboxProcessManager.defaultExecutableURL
-        if profile.requiresSingbox(hasUpstreamProxy: { proxy($0)?.upstream != nil }),
-           !FileManager.default.isExecutableFile(atPath: singbox.path) {
-            starting.remove(profile.id)
-            report(L10n.text("无法启动「%@」", profile.name), SingboxProcessError.executableNotFound(singbox))
-            return
-        }
         let logURL = workspace.runnerLogURL(for: profile.id)
         let logOffset = (try? FileManager.default.attributesOfItem(atPath: logURL.path)[.size] as? UInt64) ?? 0
         let spawner = FoundationProcessSpawner { [weak self] exit in
@@ -752,26 +447,23 @@ final class ManagerModel: ObservableObject {
     // MARK: - profile
 
     /// 校验期间不修改磁盘记录；失败时旧配置仍然完整保留。
-    func saveValidated(_ profile: Profile, isNew: Bool, executableURL: URL = SingboxProcessManager.defaultExecutableURL,
+    func saveValidated(_ profile: Profile, isNew: Bool,
                        expectedProfile: Profile? = nil, selectSavedProfile: Bool = true) async throws {
-        try profile.validate()
-        var checkedProfile = profile
-        if let json = profile.customOutboundJSON {
-            checkedProfile.customOutboundJSON = try await Task.detached {
-                try CustomOutbound.checked(json, executableURL: executableURL)
-            }.value
-        }
-        if let expectedProfile, try workspace.profiles.record(id: profile.id) != expectedProfile {
-            throw ProfileEditorError.changedExternally
-        }
-        try save(checkedProfile, isNew: isNew, selectSavedProfile: selectSavedProfile)
+        try save(profile, isNew: isNew, selectSavedProfile: selectSavedProfile, expected: expectedProfile)
     }
 
-    func save(_ profile: Profile, isNew: Bool, selectSavedProfile: Bool = true) throws {
+    func save(_ profile: Profile, isNew: Bool, selectSavedProfile: Bool = true, expected: Profile? = nil) throws {
         if isNew {
+            guard !profile.isManaged else { throw ProfileValidationError.conflictingOutbound }
             try workspace.profiles.insert(profile)
         } else {
-            try workspace.profiles.update(profile)
+            try workspace.profiles.update(profile) { records in
+                guard let saved = records.first(where: { $0.id == profile.id }) else { throw RepositoryError.notFound(profile.id) }
+                if let expected, expected != saved { throw ProfileEditorError.changedExternally }
+                guard saved.managedPort == profile.managedPort, !saved.isManaged || saved.outbound == profile.outbound else {
+                    throw ProfileValidationError.conflictingOutbound
+                }
+            }
         }
         reload()
         if selectSavedProfile { selection = .profile(profile.id) }
@@ -780,7 +472,7 @@ final class ManagerModel: ObservableObject {
     /// 复制环境：设置全部照抄、换新 ID，名字加「副本」后缀；网站数据（Cookie、登录状态）不复制。
     @discardableResult
     func duplicate(_ profile: Profile) -> Profile? {
-        guard requireSavedProfile(profile) else { return nil }
+        guard !profile.isManaged, !profile.needsNetworkSelection, requireSavedProfile(profile) else { return nil }
         let name = Profile.duplicateName(for: profile.name, existing: Set(profiles.map(\.name)))
         let copy = profile.duplicated(name: name)
         do {
@@ -801,7 +493,7 @@ final class ManagerModel: ObservableObject {
         return copy
     }
 
-    /// 先清数据再删记录：清除失败时记录还在，可以重试（与命令行 `profile delete --purge-data` 一致）。
+    /// 先清数据再删记录：清除失败时记录还在，可以重试。
     func delete(_ profile: Profile, purgeData: Bool) {
         guard runState(profile.id) == .stopped, !purging.contains(profile.id) else { return }
         Task {
@@ -846,103 +538,6 @@ final class ManagerModel: ObservableObject {
         return result
     }
 
-    // MARK: - 订阅
-
-    /// 与命令行 `sub add` 一致：订阅网址先拉取成功再保存；直接粘贴的节点链接先解析成功，原文存成本机文件，订阅地址指向它。
-    /// 混着不支持的协议时导入其余节点，并提示跳过了哪些。
-    func addSubscription(name: String, input: String) async throws {
-        let id = UUID()
-        let url: URL
-        let result: SubscriptionParseResult
-        if let remote = InlineSubscription.subscriptionURL(from: input) {
-            url = remote
-            result = try await SubscriptionFetcher().fetchResult(from: remote)
-        } else {
-            let stored = try InlineSubscription.store(input, id: id, in: workspace.root)
-            url = stored.url
-            result = stored.result
-        }
-        let subscription = Subscription(id: id, name: name, url: url, updatedAt: Date(), nodes: result.nodes)
-        do {
-            try workspace.subscriptions.insert(subscription)
-        } catch {
-            InlineSubscription.remove(url, in: workspace.root)
-            throw error
-        }
-        reload()
-        selection = .subscription(subscription.id)
-        if result.skippedCount > 0 {
-            message = Message(title: L10n.text("已添加「%@」", name), detail: DisplayText.importSummary(result))
-        }
-    }
-
-    /// 只改显示名称：订阅来源、已缓存的节点和环境绑定（按订阅 ID 引用）都不动，刷新订阅也只替换节点，所以新名称会一直保留。
-    @discardableResult
-    func renameSubscription(_ subscription: Subscription, to newName: String) throws -> String {
-        let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-        try workspace.subscriptions.mutate(id: subscription.id) { $0.name = trimmed }
-        reload()
-        return trimmed
-    }
-
-    /// 订阅是不是直接粘贴的节点链接（保存在本机）。
-    func isInline(_ subscription: Subscription) -> Bool {
-        InlineSubscription.isInline(subscription.url, in: workspace.root)
-    }
-
-    func refresh(_ subscription: Subscription) {
-        guard !refreshing.contains(subscription.id) else { return }
-        refreshing.insert(subscription.id)
-        Task {
-            defer { refreshing.remove(subscription.id) }
-            do {
-                let result = try await SubscriptionFetcher().fetchResult(from: subscription.url)
-                let nodes = result.nodes
-                // 拉取期间记录可能在别处被改动或删除：以文件里的最新记录为准，只换节点。
-                guard var latest = try workspace.subscriptions.record(id: subscription.id) else { return }
-                // 订阅这次返回的内容里没有节点（服务器偶尔返回空内容）：不拿空列表覆盖已有节点，否则绑定它们的环境全部失效。
-                if nodes.isEmpty, !latest.nodes.isEmpty {
-                    message = Message(title: L10n.text("刷新「%@」没有拿到节点", subscription.name),
-                                      detail: L10n.text("订阅这次返回的内容里没有可用节点，保留原来的 %lld 个节点。", latest.nodes.count))
-                    return
-                }
-                latest.nodes = nodes
-                latest.updatedAt = Date()
-                try workspace.subscriptions.update(latest)
-                reload()
-                if result.skippedCount > 0 {
-                    message = Message(title: L10n.text("已更新「%@」", latest.name), detail: DisplayText.importSummary(result))
-                }
-            } catch {
-                report(L10n.text("刷新「%@」失败", subscription.name), error)
-            }
-        }
-    }
-
-    func refreshAllSubscriptions() {
-        subscriptions.forEach(refresh)
-    }
-
-    func delete(_ subscription: Subscription) {
-        do {
-            let users = try workspace.profiles.all().filter { $0.subscriptionID == subscription.id }
-            let exits = try workspace.proxies(usingSubscriptionID: subscription.id)
-            guard users.isEmpty, exits.isEmpty else {
-                message = Message(
-                    title: L10n.text("订阅「%@」还在使用", subscription.name),
-                    detail: L10n.text("以下环境或代理仍引用此订阅：%@。请先更换出站或前置连接。",
-                                      (users.map(\.name) + exits.map(\.name)).joined(separator: L10n.text("、")))
-                )
-                return
-            }
-            try workspace.subscriptions.delete(id: subscription.id)
-            InlineSubscription.remove(subscription.url, in: workspace.root)
-            reload()
-        } catch {
-            report(L10n.text("删除订阅「%@」失败", subscription.name), error)
-        }
-    }
-
     private func report(_ title: String, _ error: Error) {
         message = Message(title: title, detail: DisplayText.describe(error))
     }
@@ -965,9 +560,6 @@ extension ManagerModel {
             try workspace.enableUserScript(result.record.id, for: profile.id)
             reload()
             broadcastProfilesSync()
-            var notifyIDs = Set(result.affectedProfileIDs)
-            notifyIDs.insert(profile.id)
-            notifyRunningProfilesReloadScripts(Array(notifyIDs))
         } catch {
             report(L10n.text("油猴脚本加载失败"), error)
         }
@@ -982,7 +574,6 @@ extension ManagerModel {
             }
             reload()
             broadcastProfilesSync()
-            notifyRunningProfilesReloadScripts([profile.id])
         } catch {
             report(L10n.text("更新油猴脚本状态失败"), error)
         }
@@ -993,7 +584,6 @@ extension ManagerModel {
             try workspace.setUserScriptGlobal(script.id, enabled: enabled)
             reload()
             broadcastProfilesSync()
-            notifyRunningProfilesReloadScripts(Array(running))
         } catch {
             report(L10n.text("更新油猴脚本状态失败"), error)
         }
@@ -1004,7 +594,6 @@ extension ManagerModel {
             _ = try workspace.removeUserScript(script.id.uuidString)
             reload()
             broadcastProfilesSync()
-            notifyRunningProfilesReloadScripts(Array(running))
         } catch {
             report(L10n.text("删除油猴脚本失败"), error)
         }
@@ -1029,7 +618,7 @@ extension ManagerModel {
     func enableExtension(_ record: SafarierExtensionRecord, for profile: Profile, consentedTo summary: ExtensionPermissionSummary) {
         do {
             try workspace.enableExtension(record.id, for: profile.id, consentedTo: summary)
-            extensionChanged(for: [profile.id], failureTitle: L10n.text("更新扩展状态失败"))
+            extensionChanged()
         } catch {
             report(L10n.text("启用「%@」失败", record.name), error)
         }
@@ -1038,7 +627,7 @@ extension ManagerModel {
     func disableExtension(_ record: SafarierExtensionRecord, for profile: Profile) {
         do {
             try workspace.disableExtension(record.id, for: profile.id)
-            extensionChanged(for: [profile.id], failureTitle: L10n.text("更新扩展状态失败"))
+            extensionChanged()
         } catch {
             report(L10n.text("停用「%@」失败", record.name), error)
         }
@@ -1060,16 +649,15 @@ extension ManagerModel {
         }
     }
 
-    private func extensionChanged(for profileIDs: [UUID], failureTitle: String) {
+    private func extensionChanged() {
         reload()
         broadcastProfilesSync()
-        notifyRunningProfilesReloadExtensions(profileIDs, failureTitle: failureTitle)
     }
 
     func removeExtension(_ ext: SafarierExtensionRecord) {
         do {
             _ = try workspace.removeExtension(id: ext.id)
-            extensionChanged(for: Array(running), failureTitle: L10n.text("删除扩展失败"))
+            extensionChanged()
         } catch {
             report(L10n.text("删除扩展失败"), error)
         }
@@ -1077,75 +665,5 @@ extension ManagerModel {
 
     private func broadcastProfilesSync() {
         ProfilesSyncNotification.post(scope: ProfilesSyncNotification.workspaceScope(for: workspace.root))
-    }
-
-    private func notifyRunningProfilesReloadScripts(_ profileIDs: [UUID]) {
-        let targets = profileIDs.filter { runState($0) == .running }
-        guard !targets.isEmpty else { return }
-        let workspace = self.workspace
-        Task.detached(priority: .userInitiated) { [weak self] in
-            var failedNames: [String] = []
-            for id in targets {
-                let socketURL = workspace.agentSocketURL(for: id)
-                do {
-                    let response = try AgentIPCClient.send(AgentRequest(action: .reloadScripts), to: socketURL, timeout: 3)
-                    if !response.ok {
-                        failedNames.append(response.profileName ?? id.uuidString)
-                    }
-                } catch {
-                    failedNames.append(id.uuidString)
-                }
-            }
-            guard !failedNames.isEmpty else { return }
-            let snapshot = failedNames
-            await MainActor.run { [weak self] in
-                guard let self else { return }
-                let names = snapshot.map { raw in
-                    UUID(uuidString: raw).flatMap { self.profile($0)?.name } ?? raw
-                }.joined(separator: "、")
-                self.message = Message(
-                    title: L10n.text("更新油猴脚本状态失败"),
-                    detail: L10n.text("配置已保存，但运行中环境（%@）热重载未响应，请在该浏览器窗口点击「重载并刷新」。", names)
-                )
-            }
-        }
-    }
-
-    private func notifyRunningProfilesReloadExtensions(_ profileIDs: [UUID], failureTitle: String) {
-        let targets = profileIDs.filter { runState($0) == .running }
-        guard !targets.isEmpty else { return }
-        let workspace = self.workspace
-        Task.detached(priority: .userInitiated) { [weak self] in
-            var failures: [(id: UUID, profileName: String?, reason: String)] = []
-            for id in targets {
-                let socketURL = workspace.agentSocketURL(for: id)
-                do {
-                    let response = try AgentIPCClient.send(
-                        AgentRequest(action: .reloadExtensions),
-                        to: socketURL,
-                        timeout: 10
-                    )
-                    if !response.ok {
-                        let reason = response.error ?? response.message ?? L10n.text("扩展同步失败")
-                        failures.append((id, response.profileName, reason))
-                    }
-                } catch {
-                    failures.append((id, nil, DisplayText.describe(error)))
-                }
-            }
-            guard !failures.isEmpty else { return }
-            let snapshot = failures
-            await MainActor.run { [weak self] in
-                guard let self else { return }
-                let details = snapshot.map { item in
-                    let name = item.profileName ?? self.profile(item.id)?.name ?? item.id.uuidString
-                    return "\(name)：\(item.reason)"
-                }.joined(separator: "\n")
-                self.message = Message(
-                    title: failureTitle,
-                    detail: L10n.text("配置已保存，但运行中环境的扩展同步未完全生效，可能需要重启对应环境：\n%@", details)
-                )
-            }
-        }
     }
 }

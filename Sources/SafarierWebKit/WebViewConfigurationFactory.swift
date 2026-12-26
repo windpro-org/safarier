@@ -3,6 +3,7 @@ import WebKit
 import SafarierCore
 
 public enum WebViewConfigurationError: Error, Equatable {
+    case unresolvedOutbound
     case proxyNotFound(UUID)
     case proxyMismatch(expected: UUID, got: UUID)
 }
@@ -17,7 +18,7 @@ public struct WebViewConfigurationFactory {
         public let userScriptRuntime: UserScriptRuntime?
         /// Runner 在创建 WebView 之后还会补上每个 WebView 上才能设置的项（机型像素比）。
         public var report: PrivacyCapabilityReport
-        /// 网页打开的弹窗建 WebView 之前调用：用这次 make 实际生效的隐私适配器（含 --spi 覆盖）在 WebKit 交来的
+        /// 网页打开的弹窗建 WebView 之前调用：用这次 make 实际生效的隐私适配器（含 SPI 覆盖）在 WebKit 交来的
         /// configuration 上补齐页面级设置，返回弹窗上的落实情况。不替换进程池和网站数据存储。
         public let preparePopup: @MainActor (WKWebViewConfiguration) -> PrivacyCapabilityReport
         /// 4 参数导航决策回调放行前调用：同一个隐私适配器在单次导航的 WKWebpagePreferences 上确保高级隐私保护位。
@@ -119,6 +120,11 @@ public struct WebViewConfigurationFactory {
             }
         }
 
+        guard profile.containerNetwork == nil, !profile.needsNetworkSelection,
+              proxy?.needsReconfiguration != true,
+              !profile.isManaged || profile.managedProxy == proxy else {
+            throw WebViewConfigurationError.unresolvedOutbound
+        }
         var resolvedProxy: ProxySettings?
         var resolvedProxyPassword: String?
         if let proxyID = profile.proxyID {
@@ -171,8 +177,8 @@ public struct WebViewConfigurationFactory {
 
         if profile.timeZoneIdentifier != nil {
             // M0-2（2026-10-24 实测）：TZ 只改 Runner 进程，WebContent 进程仍是系统时区。
-            // 开启 --spi tz 时由 SPIPrivacyAdapter 用引擎层覆盖改写这一项（M0-8 已实测生效）。
-            report.set(.unavailable(L10n.text("TZ 传不到 WebContent，网页仍是系统时区；开启 --spi tz 使用引擎层覆盖")), for: .timeZone)
+            // 开启 TZ 时由 SPIPrivacyAdapter 用引擎层覆盖改写这一项（M0-8 已实测生效）。
+            report.set(.unavailable(L10n.text("TZ 传不到 WebContent，网页仍是系统时区；开启 TZ 使用引擎层覆盖")), for: .timeZone)
         } else {
             report.set(.notRequested, for: .timeZone)
         }

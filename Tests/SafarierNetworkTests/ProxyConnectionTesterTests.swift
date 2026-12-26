@@ -78,47 +78,6 @@ final class ProxyConnectionTesterTests: XCTestCase {
         } catch is CancellationError { XCTAssertTrue(task.isCancelled) }
     }
 
-    func testTwoHopChainsAuthenticateAndStopWhenEitherHopFails() async throws {
-        guard SingboxProcessManager.locateExecutable() != nil else { throw XCTSkip("本机没有 sing-box") }
-        let fixture = try HTTPSProxyFixture()
-        defer { fixture.stop() }
-        let previous = ProcessInfo.processInfo.environment["NO_PROXY"]
-        setenv("NO_PROXY", "*", 1)
-        defer { if let previous { setenv("NO_PROXY", previous, 1) } else { unsetenv("NO_PROXY") } }
-        for entry in ProxyKind.allCases {
-            for exit in ProxyKind.allCases {
-                let result = try await fixture.checkChain(entry: entry, exit: exit)
-                XCTAssertEqual(result.exitIP, "203.0.113.7")
-            }
-        }
-        let entries = try String(contentsOf: fixture.root.appendingPathComponent("entry-requests"), encoding: .utf8)
-        XCTAssertTrue(entries.contains("http exit.invalid"))
-        XCTAssertTrue(entries.contains("socks exit.invalid"))
-        let targetBefore = try Data(contentsOf: fixture.root.appendingPathComponent("target-requests"))
-        for offline in ["entry-offline", "exit-offline"] {
-            let marker = fixture.root.appendingPathComponent(offline)
-            try Data().write(to: marker)
-            do {
-                _ = try await fixture.checkChain(entry: .socks5, exit: .httpConnect)
-                XCTFail("任一跳失败都不能绕过链路")
-            } catch { }
-            try FileManager.default.removeItem(at: marker)
-            XCTAssertEqual(try Data(contentsOf: fixture.root.appendingPathComponent("target-requests")), targetBefore)
-        }
-        do {
-            _ = try await fixture.checkChain(entry: .socks5, exit: .httpConnect, path: "stall", timeout: 0.2)
-            XCTFail("链路测试应当超时")
-        } catch let error as ProxyConnectionError {
-            guard case .timeout = error else { return XCTFail("预期超时：\(error)") }
-        }
-        let task = Task { try await fixture.checkChain(entry: .socks5, exit: .httpConnect, path: "stall") }
-        try await Task.sleep(for: .milliseconds(200))
-        task.cancel()
-        do {
-            _ = try await task.value
-            XCTFail("取消链路测试后不能成功")
-        } catch is CancellationError { XCTAssertTrue(task.isCancelled) }
-    }
 }
 
 /// 只连接本机：临时 CA、HTTPS 目标及 HTTP/SOCKS5 认证代理，不修改系统证书或使用公网服务。
@@ -158,22 +117,6 @@ final class HTTPSProxyFixture {
             proxy: proxy, password: password, target: URL(string: "https://localhost:\(targetPort)/\(path)")!,
             certificate: trusted ? root.appendingPathComponent("cert.pem") : nil, timeout: timeout
         )
-    }
-
-    func checkChain(entry entryKind: ProxyKind, exit exitKind: ProxyKind, path: String = "trace", timeout: TimeInterval = 5) async throws -> ProxyConnectionResult {
-        let workspace = SafarierWorkspace(root: root.appendingPathComponent("workspace"))
-        let credentials = InMemoryCredentialStore()
-        let entry = ProxySettings(name: "Entry", kind: entryKind, host: "127.0.0.1", port: try XCTUnwrap(ports[entryKind == .socks5 ? "entry-socks" : "entry-http"]), username: "test-user")
-        try workspace.proxies.insert(entry)
-        let exit = ProxySettings(name: "Exit", kind: exitKind, host: "exit.invalid", port: try XCTUnwrap(ports[exitKind == .socks5 ? "socks" : "http"]), username: "test-user", upstream: .proxy(entry.id))
-        try credentials.setPassword("test-secret", forKey: entry.credentialKey)
-        try credentials.setPassword("test-secret", forKey: exit.credentialKey)
-        let chain = try XCTUnwrap(ProxyChainBuilder.resolve(exit, in: workspace, credentials: credentials))
-        let target = URL(string: "https://localhost:\(try XCTUnwrap(ports["https"]))/\(path)")!
-        let certificate = root.appendingPathComponent("cert.pem")
-        return try await ProxyConnectionTester.check(chain: chain) { local, password in
-            try await ProxyConnectionTester.check(proxy: local, password: password, target: target, certificate: certificate, timeout: timeout)
-        }
     }
 
     func stop() {

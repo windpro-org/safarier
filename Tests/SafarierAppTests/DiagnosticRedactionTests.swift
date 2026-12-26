@@ -113,10 +113,4 @@ final class DiagnosticRedactionTests: XCTestCase {
         }
     }
 
-    func testSubscriptionErrorsNeverEchoTheLine() {
-        let encoded = "YWxpY2U6aHVudGVyMg"
-        XCTAssertFalse(DisplayText.describe(SubscriptionParseError.invalidLine(encoded)).contains(encoded))
-        XCTAssertFalse(DisplayText.describe(SubscriptionParseError.invalidLine("hunter2 vless://x")).contains("hunter2"))
-        XCTAssertTrue(DisplayText.describe(SubscriptionParseError.invalidLine("vless://x@h")).contains("vless://"))
-    }
 }

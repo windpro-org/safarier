@@ -221,6 +221,7 @@ final class LiveMachineVerificationTests: XCTestCase {
         process.arguments = preferredLanguages.map { RunnerLaunchSpec.replacingAppleLanguages($0, in: spec.arguments()) } ?? spec.arguments()
         var base = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("DYLD_") && !$0.key.hasPrefix("XCTest") }
         base["SAFARIER_HOME"] = home.path
+        base["SAFARIER_RUNNER"] = try JSONEncoder().encode(spec).base64EncodedString()
         process.environment = spec.environment(inheriting: base)
         let stdout = Pipe()
         let stderrURL = home.appendingPathComponent("probe.stderr")

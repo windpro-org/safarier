@@ -128,20 +128,9 @@ final class UILanguageTests: XCTestCase {
         }
     }
 
-    /// 重启时带的参数要能穿过 `ExecutableRole.resolve` 回到图形管理器；
-    /// 否则进程按命令行 Manager 解析参数并退出，界面根本不会出现。
-    func testRelaunchArgumentsResolveToManager() {
-        for identifier in [nil, "en", "zh-Hans"] as [String?] {
-            let arguments = UILanguage.launchArguments(for: identifier)
-            XCTAssertEqual(ExecutableRole.resolve(arguments), .manager, "\(arguments)")
-        }
-        XCTAssertEqual(ExecutableRole.resolve(["-AppleLanguages", "(en)", "-NSFoo", "bar"]), .manager)
-    }
-
-    /// 语言参数不能盖掉真正的子命令路由。
-    func testSubcommandRoutingIsUnchanged() {
-        XCTAssertEqual(ExecutableRole.resolve(["profile", "list"]), .cli)
-        XCTAssertEqual(ExecutableRole.resolve(["run", "--profile", "X"]), .runner)
+    func testRelaunchUsesOnlyAppleLanguages() {
+        XCTAssertEqual(UILanguage.launchArguments(for: nil), [])
+        XCTAssertEqual(UILanguage.launchArguments(for: "en"), ["-AppleLanguages", "(en)"])
     }
 
     // MARK: - Decision at launch

@@ -60,34 +60,20 @@ extension ManagerModel {
     }
 
     /// Search profiles by the labels people use to identify accounts: name, notes,
-    /// bound proxy/subscription/node, and startup URLs.
+    /// bound proxy, network, and startup URLs.
     func profiles(matching query: String) -> [Profile] {
         searchProfiles(query).map(\.profile)
     }
 
     private func searchItem(for profile: Profile) -> ProfileSearch.Item {
         var values: [ProfileSearch.FieldValue] = [.init(.name, profile.name), .init(.notes, profile.notes)]
-        func add(subscriptionID: UUID, nodeName: String) {
-            values.append(.init(.node, nodeName))
-            if let subscription = subscription(subscriptionID) { values.append(.init(.subscription, subscription.name)) }
-        }
         switch profile.outbound {
         case .proxy(let id):
-            guard let exit = proxy(id) else { break }
+            guard let exit = profile.managedProxy ?? proxy(id) else { break }
             values.append(.init(.proxy, exit.name))
             values.append(.init(.proxy, "\(exit.host):\(exit.port)"))
-            switch exit.upstream {
-            case .proxy(let upstream): if let entry = proxy(upstream) { values.append(.init(.proxy, entry.name)) }
-            case .node(let subscriptionID, let name): add(subscriptionID: subscriptionID, nodeName: name)
-            case .custom, nil: break
-            }
-        case .subscriptionNode(let subscriptionID, let nodeName):
-            add(subscriptionID: subscriptionID, nodeName: nodeName)
-        case .direct(_, let interface):
-            if let interface { values.append(.init(.proxy, interface.resolvedDisplayName)) }
-        case .customSingbox:
-            // The JSON may hold credentials, and nobody remembers an environment by it.
-            break
+        case .container(let name): values.append(.init(.proxy, name))
+        case .direct: break
         }
         values += profile.startupURLs.map { ProfileSearch.FieldValue(.url, $0.absoluteString) }
         return ProfileSearch.Item(id: profile.id, values: values)

@@ -16,7 +16,7 @@ enum ManagerGUI {
             workspace = try SafarierWorkspace.default()
             ManagerApp.workspace = workspace
         } catch {
-            ManagerCLI.printError(L10n.text("无法打开元数据目录：%@", String(describing: error)))
+            FileHandle.standardError.write(Data(L10n.text("无法打开元数据目录：%@", String(describing: error)).utf8))
             exit(1)
         }
         guard acquireManagerLock(for: workspace, onAlreadyRunning: { pid in
@@ -28,7 +28,6 @@ enum ManagerGUI {
         // 保存的界面语言要在建窗口前套用：没按它启动过就带 -AppleLanguages 重启自己。
         // After the lock check, so that a second start only wakes the running manager instead of relaunching first.
         guard UILanguage.applyAtLaunch(workspace: workspace) else { exit(0) }
-        _ = try? AgentSkillGuide.install()
         ManagerApp.main()
         releaseManagerLock()
         exit(0)
@@ -84,22 +83,6 @@ enum ManagerGUI {
         }
     }
 
-    static func showAgentSetup() {
-        let alert = NSAlert()
-        alert.messageText = L10n.text("AI Agent 接入")
-        do {
-            _ = try AgentSkillGuide.install()
-            alert.informativeText = L10n.text("已同步 safarier-browser Skill 到 Claude Code 与 Codex 的技能目录。重新加载 Agent 的技能列表后，即可操作环境、填表和截图。其他客户端可导入指南。\n\n遇到验证码或需要确认的步骤，可用 agent focus 切回窗口人工完成。")
-        } catch {
-            alert.informativeText = L10n.text("Skill 同步失败：%@\n可拷贝指南后手动导入。", error.localizedDescription)
-        }
-        alert.addButton(withTitle: L10n.text("拷贝接入指南"))
-        alert.addButton(withTitle: L10n.text("关闭"))
-        if alert.runModal() == .alertFirstButtonReturn {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(AgentSkillGuide.markdown, forType: .string)
-        }
-    }
 }
 
 struct ManagerApp: App {
@@ -139,8 +122,6 @@ struct ManagerApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("新建环境…") { model.sheet = .newProfile }
                     .keyboardShortcut("n")
-                Button("添加订阅…") { model.sheet = .newSubscription }
-                    .keyboardShortcut("n", modifiers: [.command, .shift])
                 Button("添加代理…") { model.sheet = .newProxy }
             }
             CommandGroup(after: .pasteboard) {
@@ -165,15 +146,10 @@ struct ManagerApp: App {
                     .disabled(model.selectedProfile.map { model.runState($0.id) != .stopped } ?? true)
                 Button("复制环境") { model.selectedProfile.map { _ = model.duplicate($0) } }
                     .keyboardShortcut("d", modifiers: .command)
-                    .disabled(model.selectedProfile == nil)
+                    .disabled(model.selectedProfile?.isManaged != false)
                 Divider()
-                Button("刷新全部订阅") { model.refreshAllSubscriptions() }
-                    .disabled(model.subscriptions.isEmpty)
                 Button("重新读取数据") { model.reload() }
                     .keyboardShortcut("r")
-            }
-            CommandMenu("AI Agent") {
-                Button("AI Agent 接入…") { ManagerGUI.showAgentSetup() }
             }
             CommandGroup(after: .windowArrangement) {
                 Button("打开环境管理器") {

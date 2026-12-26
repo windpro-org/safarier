@@ -10,7 +10,7 @@ public final class JSONDocumentStore<Record: Codable & Sendable>: @unchecked Sen
     }
 
     // 旧版不认识 upstream，却能把代理解码成单跳；只有代理文档支持版本 2。
-    public static var currentVersion: Int { Record.self == ProxySettings.self ? 2 : 1 }
+    public static var currentVersion: Int { Record.self == Profile.self ? 3 : Record.self == ProxySettings.self ? 2 : 1 }
 
     public let fileURL: URL
     private let privateFile: Bool
@@ -53,8 +53,10 @@ public final class JSONDocumentStore<Record: Codable & Sendable>: @unchecked Sen
         encoder.dateEncodingStrategy = .deferredToDate
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         // 含任一前置时，整个文件必须让旧版拒绝读取。无前置的代理仍保留旧版兼容性。
-        let hasUpstream = (records as? [ProxySettings])?.contains { $0.upstream != nil } == true
-        return try encoder.encode(Document(version: hasUpstream ? 2 : 1, records: records))
+        let hasUpstream = (records as? [ProxySettings])?.contains { $0.needsReconfiguration } == true
+        // 防止旧客户端忽略容器和受管网络字段后直接联网。
+        let special = (records as? [Profile])?.contains { $0.isManaged || $0.containerNetwork != nil || $0.needsNetworkSelection } == true
+        return try encoder.encode(Document(version: special ? 3 : hasUpstream ? 2 : 1, records: records))
     }
 
     public static func decode(_ data: Data) throws -> [Record] {

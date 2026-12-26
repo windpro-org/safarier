@@ -15,18 +15,13 @@ public struct SafarierWorkspace: Sendable {
 
     public var profiles: ProfileRepository { .profiles(in: root) }
     public var proxies: ProxyRepository { .proxies(in: root) }
-    public var subscriptions: SubscriptionRepository { .subscriptions(in: root) }
     public var locksDirectory: URL { root.appendingPathComponent("locks", isDirectory: true) }
     public var logsDirectory: URL { root.appendingPathComponent("logs", isDirectory: true) }
-    /// AI Agent 自动化桥接的本地 Unix Domain Socket 目录（每个运行中的环境一个 `.sock`）。
-    public var agentSocketDirectory: URL { rootDirectory.appendingPathComponent("agent", isDirectory: true) }
-    /// sing-box 的配置和 pid 文件（每个 profile 一份）。配置里有节点凭据，Runner 退出时删除。
-    public var singboxDirectory: URL { root.appendingPathComponent("sing-box", isDirectory: true) }
     /// Imported WebExtension resources, kept outside profile metadata so the same resource can be enabled per Profile.
     public var extensionsDirectory: URL { root.appendingPathComponent("extensions", isDirectory: true) }
     public var extensionsStoreURL: URL { root.appendingPathComponent("extensions.json") }
 
-    /// 所有读改写都在 `extensions.json.lock` 文件锁里完成：管理器、命令行和各环境的 Runner 会同时改这份文件。
+    /// 所有读改写都在 `extensions.json.lock` 文件锁里完成：管理器和各环境的 Runner 会同时改这份文件。
     private var extensionRepository: RecordRepository<SafarierExtensionRecord> {
         RecordRepository(store: JSONDocumentStore<SafarierExtensionRecord>(fileURL: extensionsStoreURL))
     }
@@ -55,7 +50,7 @@ public struct SafarierWorkspace: Sendable {
         let record = SafarierExtensionRecord(id: id, name: manifest.name, version: manifest.version, manifestVersion: manifest.manifestVersion)
         do {
             try sanitizeExtensionManifest(for: record)
-            // Checked under the store's lock: the manager, the CLI and every Runner can install at the same time.
+            // Checked under the store's lock: the manager and every Runner can install at the same time.
             try extensionRepository.insert(record) { records in
                 if records.contains(where: isInstalled) { throw WorkspaceError.extensionAlreadyInstalled(manifest.name) }
             }
@@ -260,11 +255,6 @@ public struct SafarierWorkspace: Sendable {
         logsDirectory.appendingPathComponent("\(profileID.uuidString).log")
     }
 
-    /// 指定环境的 AI Agent 本地自动化 socket 路径。
-    public func agentSocketURL(for profileID: UUID) -> URL {
-        agentSocketDirectory.appendingPathComponent("\(profileID.uuidString).sock")
-    }
-
     /// 持久环境的浏览历史和上次会话的标签（每个环境一个文件，见 `BrowsingHistoryStore`）。
     public var historyDirectory: URL { root.appendingPathComponent("history", isDirectory: true) }
 
@@ -272,7 +262,7 @@ public struct SafarierWorkspace: Sendable {
         historyDirectory.appendingPathComponent("\(profileID.uuidString).json")
     }
 
-    /// 删除环境之后清掉它留下的文件：Runner 日志、锁文件、Agent socket、sing-box 的配置（含节点凭据）和 pid、浏览历史。
+    /// 清理环境的日志、历史、锁和脚本数据。
     /// 只在环境没在运行时调用。
     public func removeRunnerArtifacts(for profileID: UUID) {
         let id = profileID.uuidString
@@ -280,11 +270,6 @@ public struct SafarierWorkspace: Sendable {
             runnerLogURL(for: profileID),
             historyURL(for: profileID),
             locksDirectory.appendingPathComponent("\(id).lock"),
-            agentSocketURL(for: profileID),
-            singboxDirectory.appendingPathComponent("\(id).json"),
-            singboxDirectory.appendingPathComponent("\(id).pid"),
-            singboxDirectory.appendingPathComponent("mieru/\(id).json"),
-            singboxDirectory.appendingPathComponent("mieru/\(id).pid"),
             userScriptStorageDirectory.appendingPathComponent(id, isDirectory: true),
         ] {
             try? FileManager.default.removeItem(at: url)
@@ -311,7 +296,7 @@ public struct SafarierWorkspace: Sendable {
         )
     }
 
-    /// 起一个独立的 Runner 窗口进程，返回 pid。命令行 `launch` 和图形管理器共用。
+    /// 起一个独立的 Runner 窗口进程，返回 pid。
     /// `launcher` 为 nil 时用当前可执行文件，日志写到 `logsDirectory`。
     @discardableResult
     public func launch(
@@ -321,6 +306,7 @@ public struct SafarierWorkspace: Sendable {
         background: Bool = false,
         launcher: RunnerLauncher? = nil
     ) throws -> Int32 {
+        guard !profile.isManaged, !profile.needsNetworkSelection else { throw ProfileValidationError.conflictingOutbound }
         guard !isRunning(profile.id) else { throw WorkspaceError.alreadyRunning(profile.id) }
         let launcher = launcher ?? RunnerLauncher(logDirectory: logsDirectory)
         return try launcher.launch(runnerSpec(for: profile, url: url, spiOverride: spiOverride, background: background))
@@ -328,24 +314,28 @@ public struct SafarierWorkspace: Sendable {
 }
 
 public extension SafarierWorkspace {
-    /// profile 绑定的订阅节点；没绑定时返回 nil，绑定了但找不到时抛错。
-    func boundNode(for profile: Profile) throws -> (subscription: Subscription, node: SubscriptionNode)? {
-        guard let subscriptionID = profile.subscriptionID else { return nil }
-        guard let subscription = try subscriptions.record(id: subscriptionID) else {
-            throw WorkspaceError.subscriptionNotFound(subscriptionID)
+    /// 调用方已持有该环境的 Runner 锁。更新端口和读取用户设置在同一次文件事务中完成。
+    func controllerProfile(id: UUID, name: String, port: Int, initialDeviceModel: String? = nil) throws -> Profile {
+        let result = try profiles.mutateAll { records -> Profile in
+            if let index = records.firstIndex(where: { $0.id == id }) {
+                guard records[index].isManaged else { throw ProfileValidationError.conflictingOutbound }
+                try records[index].bindController(port: port)
+                return records[index]
+            }
+            var profile = Profile(id: id, name: String(("MCP · " + name).prefix(Profile.maxNameLength)),
+                                  mode: .persistent, proxyID: id, deviceModel: initialDeviceModel)
+            try profile.bindController(port: port)
+            try profile.validate()
+            records.append(profile)
+            return profile
         }
-        let name = profile.nodeName ?? ""
-        guard let node = subscription.nodes.first(where: { $0.name == name }) else {
-            throw WorkspaceError.nodeNotFound(subscription: subscription.name, node: name)
-        }
-        return (subscription, node)
+        ProfilesSyncNotification.post(scope: ProfilesSyncNotification.workspaceScope(for: root))
+        return result
     }
 }
 
 public enum WorkspaceError: Error, Equatable {
     case alreadyRunning(UUID)
-    case subscriptionNotFound(UUID)
-    case nodeNotFound(subscription: String, node: String)
     case extensionSourceNotFound(String)
     case invalidExtensionManifest
     case unsupportedExtensionManifestVersion(Double)

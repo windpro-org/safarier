@@ -4,7 +4,7 @@ import SafarierCore
 
 /// 跨进程唤醒或拉起图形管理器：
 /// 1. 管理器在同工作目录下存活时，发本机唤醒通知并激活该进程，避免双开；
-/// 2. 管理器未运行（例如已被 ⌘Q 退出或仅由 CLI 拉起浏览器）时，在 `.app` 下以多实例模式启动新管理器，
+/// 2. 管理器未运行（例如已被 ⌘Q 退出）时，在 `.app` 下以多实例模式启动新管理器，
 ///    裸二进制开发模式下回落为直接拉起当前可执行文件（无参数即进入图形管理器）。
 @MainActor
 enum ManagerLauncher {
@@ -74,7 +74,7 @@ enum ManagerLauncher {
                 let process = Process()
                 process.executableURL = executable
                 process.arguments = []
-                process.environment = env
+                process.environment = forwardedEnvironment(env)
                 try process.run()
             },
             isManagerReady: { ManagerLock.readyPID(in: workspace.locksDirectory) == $0 }

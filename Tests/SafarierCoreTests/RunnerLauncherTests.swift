@@ -31,7 +31,8 @@ final class RunnerLauncherTests: XCTestCase {
         let call = try XCTUnwrap(spawner.calls.first)
         XCTAssertEqual(call.executableURL, exe)
         XCTAssertEqual(call.arguments, spec.arguments())
-        XCTAssertEqual(call.environment, ["HOME": "/Users/x", "TZ": "Asia/Tokyo"])
+        XCTAssertEqual(call.environment.filter { $0.key != "SAFARIER_RUNNER" }, ["HOME": "/Users/x", "TZ": "Asia/Tokyo"])
+        XCTAssertEqual(try RunnerLaunchSpec.fromEnvironment(call.environment), spec)
         XCTAssertEqual(call.logURL?.lastPathComponent, "\(spec.profileID.uuidString).log")
     }
 }

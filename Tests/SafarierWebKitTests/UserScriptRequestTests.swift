@@ -745,7 +745,16 @@ final class UserScriptRequestTests: XCTestCase {
         configuration.applicationNameForUserAgent = Self.applicationName
         let proxy = ProxySettings(name: "probe", kind: .httpConnect, host: "127.0.0.1", port: Int(proxyPort ?? port))
         try ProxyConfigurationBuilder.apply(usesProxy ? proxy : nil, password: nil, to: configuration.websiteDataStore)
-        let runtime = try XCTUnwrap(try UserScriptSupport.attach(profile: profile, workspace: workspace, to: configuration, proxy: usesProxy ? proxy : nil).runtime)
+        let runtime: UserScriptRuntime
+        if usesProxy {
+            runtime = try XCTUnwrap(try UserScriptSupport.attach(profile: profile, workspace: workspace, to: configuration, proxy: proxy).runtime)
+        } else {
+            // Exercise direct resolution even on Macs with a system proxy configured.
+            runtime = try UserScriptRuntime(profileID: profile.id, workspace: workspace,
+                userContentController: configuration.userContentController, allowsLocalNetwork: allowsLocalNetwork,
+                configuration: configuration, followsSystemProxy: false)
+            _ = runtime.reload()
+        }
         if expectsScript { try await wait("the script's files are there") { runtime.loadedScripts.count == 1 } }
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.loadHTMLString(html, baseURL: URL(string: address))

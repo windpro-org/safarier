@@ -13,16 +13,12 @@ struct ProfileEditorValues: Equatable {
     var startupTabs: [StartupTabDraft]
     var outboundKind: ProfileEditorView.OutboundKind
     var proxyID: UUID?
-    var subscriptionID: UUID?
-    var nodeName: String?
+    var containerNetwork: String
     var deviceModel: String?
     var spi: SPIFeatures
     var hideApplePayCardStatus: Bool
     var allowsLocalNetworkAccess: Bool
     var notes: String
-    var customJSON: String
-    var bypassSystemProxy: Bool
-    var localNetworkInterface: LocalNetworkInterfacePin?
 
     init(original: Profile?) {
         name = original?.name ?? ""
@@ -36,32 +32,13 @@ struct ProfileEditorValues: Equatable {
         } ?? .system
         timeZone = original?.timeZoneIdentifier ?? ""
         startupTabs = original?.startupTabs.map(StartupTabDraft.init) ?? []
-        customJSON = original?.customOutboundJSON ?? CustomOutbound.defaultJSON
+        containerNetwork = original?.containerNetwork ?? ""
         switch original?.outbound {
-        case .customSingbox:
-            outboundKind = .custom
-            bypassSystemProxy = false
-            localNetworkInterface = nil
-        case .subscriptionNode:
-            outboundKind = .node
-            bypassSystemProxy = false
-            localNetworkInterface = nil
-        case .proxy:
-            outboundKind = .proxy
-            bypassSystemProxy = false
-            localNetworkInterface = nil
-        case .direct(let bypass, let localInterface):
-            outboundKind = .direct
-            bypassSystemProxy = bypass
-            localNetworkInterface = bypass ? localInterface : nil
-        case nil:
-            outboundKind = .direct
-            bypassSystemProxy = false
-            localNetworkInterface = nil
+        case .proxy: outboundKind = .proxy
+        case .container: outboundKind = .container
+        case .direct, nil: outboundKind = original?.needsNetworkSelection == true ? .proxy : .direct
         }
         proxyID = original?.proxyID
-        subscriptionID = original?.subscriptionID
-        nodeName = original?.nodeName
         deviceModel = original?.deviceModel
         spi = original?.spi ?? ProfileEditorView.defaultSPI(for: .persistent)
         hideApplePayCardStatus = original?.hideApplePayCardStatus ?? true
@@ -93,23 +70,15 @@ struct ProfileEditorValues: Equatable {
         profile.timeZoneIdentifier = timeZoneSource != .custom || zone.isEmpty ? nil : zone
         profile.startupTabs = tabs
         switch outboundKind {
-        case .custom:
-            profile.setOutbound(.customSingbox(customJSON))
-        case .direct:
-            profile.setOutbound(.direct(
-                bypassSystemProxy: bypassSystemProxy,
-                localInterface: bypassSystemProxy ? localNetworkInterface?.normalized : nil
-            ))
+        case .direct: profile.setOutbound(.direct)
+        case .container:
+            guard !containerNetwork.isEmpty else { throw ProfileEditorError.invalid(L10n.text("请选择容器网络。")) }
+            profile.setOutbound(.container(containerNetwork))
         case .proxy:
             guard let proxyID else {
                 throw ProfileEditorError.invalid(L10n.text("请选择代理。"))
             }
             profile.setOutbound(.proxy(proxyID))
-        case .node:
-            guard let subscriptionID, let nodeName else {
-                throw ProfileEditorError.invalid(L10n.text("请选择订阅和节点。"))
-            }
-            profile.setOutbound(.subscriptionNode(subscriptionID: subscriptionID, nodeName: nodeName))
         }
         profile.deviceModel = deviceModel
         profile.spi = spi
@@ -171,24 +140,18 @@ final class ProfileEditorState: ObservableObject {
     }
 
     @discardableResult
-    func save(using model: ManagerModel, selectSavedProfile: Bool,
-              executableURL: URL = SingboxProcessManager.defaultExecutableURL) async -> Bool {
+    func save(using model: ManagerModel, selectSavedProfile: Bool) async -> Bool {
         guard !isSaving else { return false }
         errorText = nil
         isSaving = true
         defer { isSaving = false }
         do {
-            var draftValues = values
-            if draftValues.outboundKind == .direct, draftValues.bypassSystemProxy {
-                // 显式保存时自动同步同 serviceID 的最新展示名与 BSD 接口名（不静默写盘）。
-                draftValues.localNetworkInterface = model.refreshedLocalInterfacePin(draftValues.localNetworkInterface)
-            }
-            let profile = try draftValues.profile(original: original)
-            try await model.saveValidated(profile, isNew: original == nil, executableURL: executableURL,
+            let profile = try values.profile(original: original)
+            try await model.saveValidated(profile, isNew: original == nil,
                                           expectedProfile: original, selectSavedProfile: selectSavedProfile)
             accept(model.profile(profile.id) ?? profile)
             return true
-        } catch ProfileEditorError.changedExternally {
+        } catch ProfileEditorError.changedExternally, RepositoryError.notFound {
             model.reload()
             errorText = ProfileEditorError.changedExternally.localizedDescription
             return false

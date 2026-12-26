@@ -308,7 +308,7 @@ final class ProbeController: NSObject, WKNavigationDelegate, WKUIDelegate {
             "privacyAdapter": adapter,
             "spi": [
                 "requested": spiFeatures.tokenList,
-                "source": spec.spiOverride == nil ? "profile" : "--spi",
+                "source": spec.spiOverride == nil ? "profile" : "SPI",
                 "diagnostics": diagnostics.entries,
             ],
             "capabilities": Dictionary(uniqueKeysWithValues: PrivacyFeature.allCases.map { feature -> (String, Any) in

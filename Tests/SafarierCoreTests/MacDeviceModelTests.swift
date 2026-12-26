@@ -174,11 +174,9 @@ final class MacDeviceModelTests: XCTestCase {
         XCTAssertEqual(fitted.width / fitted.height, 1728.0 / 1117.0, accuracy: 0.002)
     }
 
-    func testProfileStoresDeviceAndNodeBindingAndOldJSONStillDecodes() throws {
-        let subscriptionID = UUID()
+    func testDeviceAndContainerNetworkRoundTrip() throws {
         let profile = Profile(
-            name: "p", mode: .persistent, subscriptionID: subscriptionID,
-            nodeName: "lan-20001 edge-v6 20001", deviceModel: MacDeviceModel.macBookAir13M2.id
+            name: "p", mode: .persistent, containerNetwork: "private-1", deviceModel: MacDeviceModel.macBookAir13M2.id
         )
         XCTAssertNoThrow(try profile.validate())
         let data = try JSONDocumentStore<Profile>.encode([profile])
@@ -189,42 +187,15 @@ final class MacDeviceModelTests: XCTestCase {
         """
         let decoded = try XCTUnwrap(JSONDocumentStore<Profile>.decode(Data(old.utf8)).first)
         XCTAssertNil(decoded.deviceModel)
-        XCTAssertNil(decoded.subscriptionID)
-        XCTAssertNil(decoded.nodeName)
+        XCTAssertNil(decoded.containerNetwork)
     }
 
     func testProfileValidationOfDeviceAndOutbound() {
         XCTAssertThrowsError(try Profile(name: "p", mode: .ephemeral, deviceModel: "iphone-15").validate()) {
             XCTAssertEqual($0 as? ProfileValidationError, .unknownDeviceModel("iphone-15"))
         }
-        XCTAssertThrowsError(try Profile(name: "p", mode: .ephemeral, proxyID: UUID(), subscriptionID: UUID(), nodeName: "n").validate()) {
+        XCTAssertThrowsError(try Profile(name: "p", mode: .ephemeral, proxyID: UUID(), containerNetwork: "net").validate()) {
             XCTAssertEqual($0 as? ProfileValidationError, .conflictingOutbound)
-        }
-        XCTAssertThrowsError(try Profile(name: "p", mode: .ephemeral, subscriptionID: UUID()).validate()) {
-            XCTAssertEqual($0 as? ProfileValidationError, .missingNodeName)
-        }
-        XCTAssertThrowsError(try Profile(name: "p", mode: .ephemeral, nodeName: "n").validate()) {
-            XCTAssertEqual($0 as? ProfileValidationError, .missingNodeName)
-        }
-    }
-
-    func testWorkspaceResolvesBoundNodeByName() throws {
-        let workspace = SafarierWorkspace(root: FileManager.default.temporaryDirectory.appendingPathComponent("ws-\(UUID().uuidString)"))
-        defer { try? FileManager.default.removeItem(at: workspace.root) }
-        let node = SubscriptionNode(name: "lan-20002 edge-v6 20002", type: .socks, server: "192.0.2.6", serverPort: 20002)
-        let subscription = Subscription(name: "lan", url: URL(string: "https://sub.example/s")!, nodes: [node])
-        try workspace.subscriptions.insert(subscription)
-
-        XCTAssertNil(try workspace.boundNode(for: Profile(name: "direct", mode: .ephemeral)))
-        let bound = try XCTUnwrap(workspace.boundNode(for: Profile(name: "p", mode: .ephemeral, subscriptionID: subscription.id, nodeName: node.name)))
-        XCTAssertEqual(bound.node, node)
-
-        XCTAssertThrowsError(try workspace.boundNode(for: Profile(name: "p", mode: .ephemeral, subscriptionID: subscription.id, nodeName: "gone"))) {
-            XCTAssertEqual($0 as? WorkspaceError, .nodeNotFound(subscription: "lan", node: "gone"))
-        }
-        let missing = UUID()
-        XCTAssertThrowsError(try workspace.boundNode(for: Profile(name: "p", mode: .ephemeral, subscriptionID: missing, nodeName: "x"))) {
-            XCTAssertEqual($0 as? WorkspaceError, .subscriptionNotFound(missing))
         }
     }
 }

@@ -1,4 +1,4 @@
-# Userscripts (`.user.js`), WebExtensions & Background Automation
+# Userscripts (`.user.js`), WebExtensions
 
 Safarier supports **Tampermonkey/Violentmonkey-style userscripts (`.user.js`)** and **native WebKit WebExtensions (MV2/MV3)** per profile, while preserving zero-injection defaults when no scripts or extensions are enabled.
 
@@ -48,66 +48,7 @@ Log lines never contain the query, fragment or credentials of an address.
 ### Installing, Libraries and Updates
 - **From a link**: opening an address that ends in `.user.js` in a tab shows the script's name, version, pages, permissions and source, and offers to install it for this environment or for all of them. **Show Source** opens the file instead. Frames and background requests never trigger this.
 - A script with the same name and `@namespace` replaces the installed one and takes over its stored data and website permissions. The question says so.
-- **Libraries**: `@require` and `@resource` files are downloaded through the connection of the first environment that needs them, then shared by all environments. The script starts to run once they are there; the panel shows a failed download. A checksum in the address (`#sha256=…`, `#md5=…`) has to match. They need no `@connect`; the question before an installation or update lists the websites they come from. In an environment with a proxy or node they go through it and fail when it is down, never directly. Files from the local network are refused unless the script itself was installed from the same address and port.
+- **Libraries**: `@require` and `@resource` files are downloaded through the connection of the first environment that needs them, then shared by all environments. The script starts to run once they are there; the panel shows a failed download. A checksum in the address (`#sha256=…`, `#md5=…`) has to match. They need no `@connect`; the question before an installation or update lists the websites they come from. In an environment with a proxy they go through it and fail when it is down, never directly. Files from the local network are refused unless the script itself was installed from the same address and port.
 - **Updates**: the download button in the **Userscripts & Extensions** panel checks the scripts enabled in this environment (`@updateURL`, then `@downloadURL`, then the address the script was installed from). For each newer version you see which pages, permissions, websites and libraries change before you apply it. `@downloadURL none` turns this off. Nothing is checked or updated by itself.
 
-### CLI Commands & Structured Logging
-```bash
-# Install and enable a userscript for one profile (or --all for every profile)
-safarier script add /path/to/my-script.user.js --profile "Work"
-safarier script add /path/to/my-script.user.js --all
-
-# List, toggle, remove
-safarier script list
-safarier script enable "My Script" --profile "Work"
-safarier script disable "My Script" --profile "Work"
-safarier script remove "My Script"
-
-# Hot-reload userscripts into a running profile without restarting the browser
-safarier agent reload-scripts "Work"
-
-# Read a userscript's page-world state through the running browser
-safarier agent eval "Work" 'return window.__myUserScript?.version ?? null;' --page-world
-
-# Inspect structured [userscript] logs (load, match, GM_log, XHR status/latency, runtime errors)
-safarier script logs "Work" --lines 100
-```
-
-All runtime events are written with ISO-8601 timestamps to the profile's Runner log (`logs/<PROFILE_ID>.log`) using `[userscript]` and `[ext]` prefixes.
-
-## 2. WebExtensions (`safarier ext`)
-
-When an extension is enabled for a profile (macOS 15.4+):
-- Its permissions are listed first, and `WKWebExtensionContext` is granted exactly the API permissions and websites that were confirmed (`setPermissionStatus(.grantedExplicitly, for:)`). Permissions it requests later are asked for separately. See [Web Extensions](web-extensions.md) for the consent and isolation rules.
-- `WebExtensionBridge` implements `WKWebExtensionControllerDelegate`, `WKWebExtensionWindow`, and `WKWebExtensionTab`, synchronizing window/tab lifecycle and tab URL/title/loading updates so `content_scripts` inject reliably.
-
-```bash
-safarier ext add /path/to/unpacked-ext --profile "Work" --yes
-safarier ext enable "My Extension" --profile "Work" --yes
-safarier ext disable "My Extension" --profile "Work"
-safarier ext list
-safarier ext logs "Work" --lines 100
-```
-
-## 3. Recommended macOS Background Workflow with Agent Screen
-
-For unattended or background browser operations on macOS (e.g., 24×7 userscripts, auto-confirm monitors, or multi-account GUI verification) without stealing mouse/keyboard focus, pair **Safarier** with **[Agent Screen](https://github.com/Fanzzzd/agent-screen)** (macOS 15+ native app + MCP + Skill):
-
-### Setup (Once per Mac)
-```bash
-brew tap fanzzzd/agent-screen
-brew trust fanzzzd/agent-screen
-brew install --cask agent-screen
-# Registers the stdio MCP server and installs the official agent-screen skill to ~/.agents/skills/agent-screen & ~/.claude/skills/agent-screen
-"/Applications/Agent Screen.app/Contents/MacOS/AgentScreen" mcp install
-```
-
-### Standard Operating Sequence (per [Agent Screen AGENTS.md](https://github.com/Fanzzzd/agent-screen/blob/main/docs/agents/AGENTS.md))
-1. **Create an isolated virtual display first**: Call `create_display` with a short task title (`1280×800`, scale 1 by default).
-2. **Place Safarier onto the virtual display (never `open -a`)**:
-   - Launch via `launch_app`, OR if the Safarier profile Runner was started via CLI (`safarier agent open <profile> <url> --background`), move its window onto the virtual display using `place_window` (passing `user_instruction` when authorized) and verify with `list_windows`.
-   - Because every Safarier profile runs in its own OS process with an isolated `WKWebsiteDataStore`, it never shares focus or keyboard queues with your main browser.
-3. **Protocol-first control + visual/element fallback**:
-   - Prefer `safarier agent snapshot / click / eval / reload-scripts` plus `safarier script logs` / `safarier ext logs` for fast, low-token automation and diagnostics.
-   - Use Agent Screen's `get_window_state` (with `max_depth`) + `act_on_element` (`result: "changes"`) or `computer` (`screenshot` / `click` / `type` / `key`) when touching native macOS dialogs, file pickers, or visual states; hand off CAPTCHA/2FA to the user via Agent Screen's menu bar Peek / Takeover (`preview_url`).
-4. **Teardown**: Call `end_display` when finished.
+Read [Web Extensions](web-extensions.md) for installation, permissions and isolation.

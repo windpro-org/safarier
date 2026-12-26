@@ -19,7 +19,6 @@ final class ExtensionBridgeTests: XCTestCase {
     }
 
     override func tearDown() async throws {
-        session?.stopAgentBridge()
         for controller in session?.openControllers ?? [] { controller.window.close() }
         session = nil
         try? FileManager.default.removeItem(at: root)
@@ -488,20 +487,6 @@ final class ExtensionBridgeTests: XCTestCase {
         XCTAssertFalse(runtime.states.values.contains(.pending), "\(runtime.states)")
     }
 
-    /// The first `status` an Agent receives already lists the startup tabs, in order, with the first one selected.
-    func testAgentSeesStartupTabsOnFirstStatus() async throws {
-        guard #available(macOS 15.4, *) else { throw XCTSkip("WebExtension engine requires macOS 15.4") }
-        let (session, _, _, workspace, profile) = try await makeSession(settle: false)
-        let urls = [URL(string: "about:blank#one")!, URL(string: "about:blank#two")!, URL(string: "about:blank#three")!]
-        session.start(urls: urls, background: true)
-        // Poll from a background thread, as the CLI does, so the main actor stays free to finish the startup.
-        let socket = workspace.agentSocketURL(for: profile.id)
-        let status = try await Task.detached { try AgentIPCClient.waitUntilReady(socketURL: socket, timeout: 10) }.value
-        let tabs = try XCTUnwrap(status.tabs)
-        XCTAssertEqual(tabs.map(\.url), urls.map(\.absoluteString), "the first successful status lists every startup tab in order")
-        XCTAssertEqual(tabs.map(\.isActive), [true, false, false], "the first configured tab is selected")
-        XCTAssertEqual(tabs.filter(\.isActive).count, 1)
-    }
 }
 
 /// Records `GET /e?d=<json>` reports from an extension on 127.0.0.1.

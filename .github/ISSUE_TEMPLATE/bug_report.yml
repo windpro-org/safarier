@@ -6,8 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        **Please do not paste subscription URLs, node links (`ss://` `vless://` …), proxy passwords, tokens or your real IP.** Replace them with `***`.
-        **请不要粘贴订阅链接、节点链接（`ss://` `vless://` 等）、代理密码、令牌或你的真实 IP**，用 `***` 代替。
+        **Please redact passwords, tokens and real IPs. 请隐藏密码、令牌和真实 IP。**
 
   - type: textarea
     id: description
@@ -48,29 +47,11 @@ body:
     attributes:
       label: Outbound / 出站方式
       options:
-        - Direct / 直连
+        - Local network / 本机网络
         - Standalone proxy (SOCKS5 / HTTP CONNECT) / 独立代理
-        - Subscription node / 订阅节点
-        - Pasted node links / 直接粘贴的节点链接
+        - Container network / 容器网络
     validations:
       required: true
-
-  - type: dropdown
-    id: protocol
-    attributes:
-      label: Node protocol (if any) / 节点协议（如有）
-      multiple: true
-      options:
-        - Not applicable / 不适用
-        - Shadowsocks
-        - Shadowsocks 2022 (2022-blake3-*)
-        - VLESS
-        - VLESS Reality
-        - VMess
-        - Trojan
-        - AnyTLS
-        - SOCKS
-        - Other (hysteria2 / tuic …, currently skipped) / 其它（目前会跳过）
 
   - type: input
     id: environment
@@ -93,11 +74,10 @@ body:
   - type: textarea
     id: logs
     attributes:
-      label: Redacted logs or probe output / 脱敏后的日志或 probe 输出
+      label: Redacted logs / 脱敏后的日志
       description: |
         Runner log / 浏览器日志：`~/Library/Application Support/Safarier/logs/<PROFILE_ID>.log`
-        Probe / 探针：`/Applications/Safarier.app/Contents/MacOS/Safarier probe <PROFILE_ID>`（`profile list` 查看 ID）
-        Remove subscription URLs, node links, passwords and real IPs first. / 先删掉订阅链接、节点链接、密码和真实 IP。
+        Remove passwords and real IPs first. / 先删掉密码和真实 IP。
       render: shell
 
   - type: checkboxes
@@ -105,6 +85,6 @@ body:
     attributes:
       label: Before submitting / 提交前确认
       options:
-        - label: I removed subscription URLs, node links, passwords, tokens and real IPs. / 我已删除订阅链接、节点链接、密码、令牌和真实 IP。
+        - label: I removed passwords, tokens and real IPs. / 我已删除密码、令牌和真实 IP。
           required: true
         - label: I searched existing issues. / 我已搜索过现有的 Issue。

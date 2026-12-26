@@ -1,8 +1,6 @@
 # What goes through an environment's proxy
 
-An environment with a proxy, subscription node or custom outbound sends its web traffic and DNS lookups through that proxy. If the proxy is down, pages stop loading; nothing falls back to a direct connection. This page lists every channel that was checked, how, and what remains outside.
-
-"Force Local Network" environments use the same path (a local sing-box), so the same table applies to them.
+Standalone proxies and container networks use the same WebKit proxy configuration. Proxy failure stops page loading. The tests below describe the coverage and operating system limits.
 
 ## How it is measured
 
@@ -43,7 +41,7 @@ Host names are resolved by the proxy in every case. The tests are `testEveryChan
 
 ## Turned off because WebKit bypasses the proxy
 
-WebKit opens these outside the proxy, so Safarier turns them off in every environment with a proxy. The `proxyBypassGuard` line in the Runner log and in `safarier probe` shows the result. If one of them cannot be turned off, the environment does not start.
+WebKit opens these outside the proxy, so Safarier turns them off in every environment with a proxy. The `proxyBypassGuard` line in the Runner log shows the result. If one of them cannot be turned off, the environment does not start.
 
 | Feature | What it did with a proxy set | Effect of turning it off |
 |---|---|---|
@@ -67,13 +65,11 @@ Everything the browser process of an environment does on the network:
 |---|---|
 | Userscript requests (`GM_xmlhttpRequest`) | `URLSession` with the environment's proxy, no fallback (measured) |
 | Finding the exit region for "follow proxy" | `curl` through the environment's proxy with remote DNS. An environment with a direct connection asks over the Mac's own connection, and only if you chose "Follow Exit IP" |
-| sing-box and Mieru helpers | Connect to the node. If the node's address is a host name, this Mac looks it up |
-| DNS probing for Force Local Network | Direct, only in environments without a proxy |
-| Browser control for agents | A local socket, no network |
+| Playwright session | Private pipes between the controller worker and a managed Runner |
 | Check for updates, About, GitHub links | Open in your default browser |
 | **Open in Safari (Apple Pay)** and links to other apps | Leave the environment, after you confirm |
 
-The environment manager is a separate process. Its update checks and subscription downloads do not use an environment's proxy.
+The environment manager is a separate process. Its update checks do not use an environment's proxy.
 
 ## Known leak on macOS 27: missing issuer certificates
 

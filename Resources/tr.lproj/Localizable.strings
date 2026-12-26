@@ -19,7 +19,6 @@
 "%@ 缺少参数值" = "%@ bir değer gerektiriyor";
 "%@写入 YES 后回读仍为 NO" = "%@ YES olarak ayarlandıktan sonra hâlâ NO dönüyor";
 "%@（%@）" = "%@ (%@)";
-"%@（%lld 个节点）" = "%@ (%lld düğüm)";
 "%@（回读一致；本机引擎没有总开关读法，只核对了位掩码）" = "%@ (geri okuma doğrulandı; bu motorda ana anahtar okuyucusu olmadığı için yalnızca bit maskesi kontrol edildi)";
 "%@，%@" = "%@, %@";
 "%@，位掩码已写入，但引擎总开关回读为 NO" = "%@; bit maskesi yazıldı ancak motor ana anahtarı NO dönüyor";
@@ -35,41 +34,16 @@
 "%@：写入像素比 %lld 后回读为 %lf" = "%@: piksel oranı %lld olarak ayarlandı, geri okunan %lf";
 "%@：本机 WebKit 没有可用接口，已降级为公开 API 行为（%@）" = "%@: bu WebKit sürümünde kullanılabilir API yok; genel API davranışına dönüldü (%@)";
 "%@：调用失败，已降级为公开 API 行为（%@）" = "%@: çağrı başarısız; genel API davranışına dönüldü (%@)";
-"%@：这次没有拿到节点，保留原来的 %lld 个节点" = "%@: bu sefer düğüm alınamadı; mevcut %lld düğüm korundu";
-"%lld / %lld 个节点" = "%lld / %lld düğüm";
 "%lld ms" = "%lld ms";
-"%lld 个节点" = "%lld düğüm";
 "%lld 核 CPU · %@ %lld 核 GPU" = "%lld çekirdek CPU · %@ %lld çekirdek GPU";
 "%lld 核 · %@ · devicePixelRatio %lld" = "%lld çekirdek · %@ · devicePixelRatio %lld";
 "%lld 项原生保护" = "%lld yerel koruma";
 "%lld×%lld pt（可用 %lld×%lld）· %@" = "%lld×%lld pt (%lld×%lld kullanılabilir) · %@";
 "(空)" = "(boş)";
-"--device 只能是 none 或 %@" = "--device değeri none veya şunlardan biri olmalıdır: %@";
-"--kind 只能是 socks5 或 httpConnect" = "--kind yalnızca socks5 veya httpConnect olabilir";
-"--mode 只能是 persistent 或 ephemeral" = "--mode yalnızca persistent veya ephemeral olabilir";
-"--password-stdin 需要同时给 --username" = "--password-stdin için --username de gereklidir";
-"--port 必须是整数" = "--port bir tam sayı olmalıdır";
-"--profile 不是合法 UUID：%@" = "--profile geçerli bir UUID değil: %@";
-"--proxy 不是合法 UUID：%@" = "--proxy geçerli bir UUID değil: %@";
-"--proxy 和 --sub/--node 只能二选一" = "--proxy ve --sub/--node aynı anda kullanılamaz, yalnızca birini seçin";
-"--spi 只能是 default、none、all，或 afp、tz、webrtc、safari、webgpu、fontlist 的逗号组合：%@" = "--spi değeri default, none, all veya virgülle ayrılmış afp, tz, webrtc, safari, webgpu, fontlist bileşimi olmalıdır: %@";
-"--sub 不是合法 UUID：%@" = "--sub geçerli bir UUID değil: %@";
-"--sub 和 --node 要一起给" = "--sub ve --node birlikte verilmelidir";
-"--tab 必须是大于等于 1 的整数：%@" = "--tab 1 veya daha büyük bir tam sayı olmalıdır: %@";
-"--upstream-proxy 需要合法 UUID 或 none" = "--upstream-proxy geçerli bir UUID veya none gerektirir";
-"--upstream-sub 需要合法 UUID，并同时提供 --upstream-node" = "--upstream-sub geçerli bir UUID ile birlikte --upstream-node gerektirir";
-"--url 不是合法 URL：%@" = "--url geçerli bir URL değil: %@";
 "-AppleLanguages 进程参数（navigator.language 和 Accept-Language 已实测生效）" = "-AppleLanguages süreç argümanı (navigator.language ve Accept-Language doğrulandı)";
-"127.0.0.1 上没有空闲端口给 sing-box。" = "sing-box için 127.0.0.1 üzerinde boş port bulunamadı.";
-"AI Agent 接入" = "Yapay Zeka Ajan Kurulumu";
-"AI Agent 接入…" = "Yapay Zeka Ajan Kurulumu…";
-"Agent 消息超过 8 MiB 限制" = "Ajan mesajı 8 MiB sınırını aşıyor";
-"Agent 请求执行失败" = "Ajan isteği başarısız oldu";
-"Agent 返回了空响应" = "Ajan boş yanıt döndürdü";
 "Apple Pay 银行卡状态披露" = "Apple Pay kart durumu bildirimi";
 "Canvas / WebGL / Audio 动态噪声已启用" = "Canvas / WebGL / Audio gürültüsü etkin";
 "Canvas / WebGL / Audio 动态噪声（标准模式）" = "Canvas / WebGL / Audio gürültüsü (standart mod)";
-"Clash 订阅格式错误，或 Hysteria2 节点字段不完整。" = "Clash aboneliği hatalı biçimlendirilmiş veya bir Hysteria2 düğümünde eksik alanlar var.";
 "Cookie、登录状态、本地存储、缓存和浏览历史都已删除，环境配置保留。" = "Çerezler, oturum durumu, yerel depolama, önbellek ve tarama geçmişi silindi; profil yapılandırması korundu.";
 "Cookie、登录状态和缓存保存在磁盘，下次启动还在" = "Çerezler, oturum durumu ve önbellek diskte saklanır ve sonraki açılışta korunur";
 "GitHub 返回 HTTP %lld" = "GitHub HTTP %lld döndürdü";
@@ -95,8 +69,7 @@
 "Safarier 扩展" = "Safarier Genişletmeleri";
 "Skill 同步失败：%@\n可拷贝指南后手动导入。" = "Skill eşitlenemedi: %@\nKılavuzu kopyalayıp elle içe aktarın.";
 "Socket 路径超过系统限制：%@" = "Soket yolu sistem sınırını aşıyor: %@";
-"TZ 传不到 WebContent，网页仍是系统时区；开启 --spi tz 使用引擎层覆盖" = "TZ WebContent'e ulaşmıyor, sayfalar hâlâ sistem saat dilimini kullanıyor; motor düzeyi geçersiz kılma için --spi tz etkinleştirin";
-"VMess 节点的 JSON 无法解析。" = "VMess düğümü JSON verisi ayrıştırılamadı.";
+"TZ 传不到 WebContent，网页仍是系统时区；开启 TZ 使用引擎层覆盖" = "TZ WebContent'e ulaşmıyor, sayfalar hâlâ sistem saat dilimini kullanıyor; motor düzeyi geçersiz kılma için TZ etkinleştirin";
 "WKPreferences 打开 %@，关闭用户安装字体%@%@（回读一致）；preference readback only: Apple Pay payment authorization, window.safari, Web Push delivery and platform authenticator availability are not verified." = "WKPreferences %@ etkinleştirir; kullanıcı fontları devre dışı%@%@ (geri okuma doğrulandı); yalnızca tercih geri okuması: Apple Pay ödeme yetkilendirmesi, window.safari, Web Push teslimatı ve platform doğrulayıcı kullanılabilirliği doğrulanmaz.";
 "WKPreferences 类对象不可用" = "WKPreferences sınıf nesnesi kullanılamıyor";
 "WKWebsiteDataStore.nonPersistent()，窗口关闭即销毁" = "WKWebsiteDataStore.nonPersistent(), pencere kapandığında yok edilir";
@@ -107,7 +80,6 @@
 "X / Y 必须是有限数字（网页视口坐标）" = "X ve Y sonlu sayılar olmalıdır (web görünüm alanı koordinatları)";
 "afp.navigation：%@" = "afp.navigation: %@";
 "claude.ai · AI 账号快捷入口" = "claude.ai · Yapay zeka hesabı kısayolu";
-"click 缺少目标选择器或引用号（如 e1）" = "click bir hedef seçici veya referans gerektirir (ör. e1)";
 "device：%@" = "device: %@";
 "device：设置像素比失败（%@），保持屏幕本身的像素比" = "device: piksel oranı ayarlanamadı (%@); ekranın kendi piksel oranı korunuyor";
 "display：%@" = "display: %@";
@@ -122,9 +94,7 @@
 "fontlist：%@" = "fontlist: %@";
 "fontlist：%@，%@" = "fontlist: %@, %@";
 "fontlist：未知状态 %lld：%@" = "fontlist: bilinmeyen durum %lld: %@";
-"https://… 或直接粘贴 ss:// vless:// 等节点链接" = "https://… veya ss://, vless:// gibi düğüm bağlantılarını yapıştırın";
 "inspector 返回 nil" = "inspector nil döndürdü";
-"macOS 拦下了自带的 sing-box：%@ 带着下载来的隔离标记，而且所在位置是只读的（多半是 App 还在「下载」里，被系统放到了临时位置运行）。把 Safarier.app 拖进「应用程序」，或在终端运行 xattr -dr com.apple.quarantine /Applications/Safarier.app，再重新打开。" = "macOS paketli sing-box'ı engelledi: %@ indirme karantina bayrağı taşıyor ve konumu salt okunur (uygulama büyük olasılıkla hâlâ İndirilenler'de olduğu için sistem geçici konumdan çalıştırıyor). Safarier.app'i Uygulamalar'a sürükleyin veya Terminal'de xattr -dr com.apple.quarantine /Applications/Safarier.app çalıştırıp tekrar açın.";
 "peerConnection = NO（回读一致）" = "peerConnection = NO (geri okuma doğrulandı)";
 "processPool 没能安装到引擎配置（回读不是同一对象）" = "processPool motor yapılandırmasına yüklenemedi (geri okuma farklı bir nesne döndürdü)";
 "processPool.timeZone = %@，独立进程池（%@）" = "processPool.timeZone = %@, özel süreç havuzu (%@)";
@@ -133,18 +103,12 @@
 "profile %@ 正在运行，先关掉它的窗口" = "%@ profili çalışıyor; önce penceresini kapatın";
 "sRGB · SDR（普通显示器）" = "sRGB · SDR (standart ekran)";
 "screenshot 缺少输出路径" = "screenshot bir çıktı yolu gerektirir";
-"sing-box 出站 JSON" = "sing-box Giden JSON";
-"sing-box 启动后马上退出了（退出码 %lld），多半是节点参数有问题，详情见日志。" = "sing-box başladıktan hemen sonra kapandı (çıkış kodu %lld); düğüm ayarları geçersiz olabilir — ayrıntılar için günlüğe bakın.";
-"sing-box 校验失败，请检查协议字段及此版本支持的功能。原配置未保存。" = "sing-box doğrulaması başarısız; protokol alanlarını ve bu sürümün desteklediği özellikleri kontrol edin. Önceki yapılandırma kaydedilmedi.";
-"sing-box 校验超时，原配置未保存。" = "sing-box doğrulaması zaman aşımına uğradı. Önceki yapılandırma kaydedilmedi.";
-"sing-box 没有在规定时间内监听 127.0.0.1:%lld。" = "sing-box zamanında 127.0.0.1:%lld üzerinde dinlemeye başlamadı.";
 "tz：profile 没有设置时区，跳过引擎层时区覆盖" = "tz: profilde saat dilimi ayarlı değil; motor düzeyi saat dilimi geçersiz kılma atlanıyor";
 "· 更新于 %@" = "· Güncellendi: %@";
 "、" = ", ";
 "。" = ".";
 "。模式创建后不能更改。" = ". Mod oluşturulduktan sonra değiştirilemez.";
 "「%@」启动失败或异常退出" = "“%@” Başlatılamadı veya Beklenmedik Şekilde Kapandı";
-"「%@」已不在订阅里" = "“%@” artık abonelikte değil";
 "上一个" = "Önceki";
 "下一个" = "Sonraki";
 "下载" = "İndirilenler";
@@ -154,7 +118,6 @@
 "不再询问（直接关闭）" = "Bir Daha Sorma (Doğrudan Kapat)";
 "不安全" = "Güvenli Değil";
 "不支持的扩展 manifest 版本：%@。" = "Desteklenmeyen genişletme manifest sürümü: %@.";
-"不支持的节点协议：%@。" = "Desteklenmeyen düğüm protokolü: %@.";
 "个人收藏" = "Favoriler";
 "临时" = "Geçici";
 "临时无痕 · 关闭窗口即销毁全部网站数据" = "Geçici · Pencere kapandığında tüm site verileri yok edilir";
@@ -175,7 +138,6 @@
 "代理断连阻断（Fail-Closed）" = "Proxy fail-closed engelleme";
 "代理缺失" = "Proxy Eksik";
 "代理认证失败，请检查用户名和密码。" = "Proxy kimlik doğrulaması başarısız; kullanıcı adını ve parolayı kontrol edin.";
-"以下环境或代理仍引用此订阅：%@。请先更换出站或前置连接。" = "Bu ortamlar veya proxy'ler hâlâ bu aboneliğe başvuruyor: %@. Önce giden veya üst akış ayarlarını değiştirin.";
 "会删除这个环境的 Cookie、登录状态、本地存储和缓存，环境配置保留。此操作不能撤销。" = "Bu işlem profilin çerezlerini, oturum durumunu, yerel depolamasını ve önbelleğini siler. Profil yapılandırması korunur. Bu işlem geri alınamaz.";
 "会话已关闭" = "Oturum kapatıldı";
 "传输" = "Aktarım";
@@ -187,7 +149,6 @@
 "例如：机场 A" = "ör. Sağlayıcı A";
 "例如：美国-工作" = "ör. US-Work";
 "保存" = "Kaydet";
-"保存前使用 sing-box 校验，校验成功不代表节点可达。配置随环境保存，修改在下次启动时生效；本地入站和默认路由由应用管理。" = "Kaydetmeden önce sing-box ile doğrulandı; doğrulamanın geçmesi düğümün erişilebilir olduğunu garanti etmez. Yapılandırma profille birlikte saklanır ve sonraki açılışta uygulanır; yerel gelenler ve varsayılan rota uygulama tarafından yönetilir.";
 "停止" = "Durdur";
 "停止载入此页面" = "Bu sayfayı yüklemeyi durdur";
 "像素比要在 WebView 创建后设置" = "Piksel oranı WebView oluşturulduktan sonra ayarlanır";
@@ -233,12 +194,10 @@
 "允许" = "İzin Ver";
 "允许「%@」使用你的%@吗？" = "“%@” sitesinin %@ erişimine izin verilsin mi?";
 "允许检查网页元素" = "Web Öğelerini Denetlemeye İzin Ver";
-"先连接前置，再连接当前代理。" = "Önce üst akışa, ardından bu proxy'ye bağlanır.";
 "全选" = "Tümünü Seç";
 "全部显示" = "Tümünü Göster";
-"公开 API 无法关闭 WebRTC；可用 --spi webrtc 启用原生引擎桥接" = "Genel API'ler WebRTC'yi devre dışı bırakamaz; --spi webrtc ile yerel motor köprüsünü etkinleştirin";
-"公开 API 没有对应开关；可用 --spi afp 启用原生引擎桥接" = "Genel API'lerde böyle bir anahtar yok; --spi afp ile yerel motor köprüsünü etkinleştirin";
-"共 %lld 个节点" = "%lld düğüm";
+"公开 API 无法关闭 WebRTC；可用 WebRTC 启用原生引擎桥接" = "Genel API'ler WebRTC'yi devre dışı bırakamaz; WebRTC ile yerel motor köprüsünü etkinleştirin";
+"公开 API 没有对应开关；可用 AFP 启用原生引擎桥接" = "Genel API'lerde böyle bir anahtar yok; AFP ile yerel motor köprüsünü etkinleştirin";
 "共享" = "Paylaş";
 "关于 / GitHub" = "Hakkında / GitHub";
 "关于 Safarier" = "Safarier Hakkında";
@@ -277,27 +236,10 @@
 "删除此收藏" = "Favoriyi Sil";
 "删除环境…" = "Profili Sil…";
 "删除环境「%@」？" = "“%@” Profili Silinsin mi?";
-"删除订阅…" = "Aboneliği Sil…";
-"删除订阅「%@」失败" = "“%@” Aboneliği Silinemedi";
-"删除订阅「%@」？" = "“%@” Aboneliği Silinsin mi?";
 "刷新「%@」失败" = "“%@” Yenilenemedi";
-"刷新「%@」没有拿到节点" = "“%@” Yenilemesinde Düğüm Bulunamadı";
-"刷新全部订阅" = "Tüm Abonelikleri Yenile";
-"刷新订阅" = "Aboneliği Yenile";
 "前往 GitHub Releases" = "GitHub Sürümlerine Git";
 "前往 claude.ai ›" = "claude.ai'ye Git ›";
-"前置代理" = "Üst Akış Proxy'si";
-"前置代理、前置订阅节点和自定义前置只能选择一种" = "Şunlardan yalnızca birini seçin: üst akış proxy'si, üst akış abonelik düğümü veya özel üst akış";
-"前置代理不能选择当前代理。" = "Bir proxy kendisini üst akış olarak kullanamaz.";
-"前置代理已删除" = "Üst akış proxy'si silindi";
-"前置代理已删除或不可用" = "Üst akış proxy'si silindi veya kullanılamıyor";
-"前置代理已被删除，请重新选择；连接已阻止。" = "Üst akış proxy'si silindi; başka bir tane seçin. Bağlantı engellendi.";
 "前置全部窗口" = "Tümünü Öne Getir";
-"前置节点" = "Üst Akış Düğümü";
-"前置节点已不在订阅中，请重新选择；连接已阻止。" = "Üst akış düğümü artık abonelikte değil; başka bir tane seçin. Bağlantı engellendi.";
-"前置节点已失效：%@" = "Üst akış düğümü artık kullanılamıyor: %@";
-"前置订阅已删除" = "Üst akış aboneliği silindi";
-"前置订阅已被删除，请重新选择；连接已阻止。" = "Üst akış aboneliği silindi; başka bir tane seçin. Bağlantı engellendi.";
 "前置连接" = "Üst Akış";
 "前进" = "İleri";
 "剪切" = "Kes";
@@ -318,21 +260,16 @@
 "发现新版本 %@（当前 v%@）" = "%@ Sürümü Kullanılabilir (Mevcut v%@)";
 "取消" = "İptal";
 "取消测试" = "Testi İptal Et";
-"只删除本地保存的订阅链接和节点缓存。" = "Yalnızca yerelde saklanan abonelik bağlantısı ve düğüm önbelleği silinir.";
 "只删除环境，保留数据" = "Yalnızca Profili Sil, Verileri Koru";
 "可选" = "İsteğe bağlı";
 "台式主机" = "Masaüstü";
 "合并所有窗口" = "Tüm Pencereleri Birleştir";
-"同步 Skill 并查看 AI Agent 接入指南" = "Skill'i eşitle ve Yapay Zeka Ajan kurulum kılavuzunu görüntüle";
 "名称" = "Ad";
 "名称不能为空。" = "Ad boş olamaz.";
 "名称太长（%lld 个字符，最多 64）。" = "Ad çok uzun (%lld karakter; en fazla 64).";
 "后退" = "Geri";
-"向 Agent Socket 发送请求失败（errno %d）" = "Ajan soketine istek gönderilemedi (errno %d)";
-"启动时为这个环境单独起一个 sing-box，把节点转成本地 SOCKS5 交给 WebKit；节点连不上时页面加载失败，不会退回直连。节点按名字匹配，订阅刷新后仍然有效。" = "Bu profil için özel bir sing-box başlatır ve düğümü WebKit için yerel bir SOCKS5 uç noktası olarak sunar. Düğüme ulaşılamazsa Doğrudan bağlantıya düşmek yerine sayfalar yüklenmez. Düğümler ada göre eşleştirilir; abonelik yenilense de seçim korunur.";
 "启动浏览器" = "Tarayıcıyı Başlat";
 "在后台标签页中打开链接" = "Bağlantıyı Arka Plan Sekmesinde Aç";
-"在左侧「代理」中统一管理 HTTP / SOCKS5 代理和前置连接，供多个环境复用。已配置前置时使用完整两跳链路，修改后需重启环境。" = "HTTP / SOCKS5 proxy'leri ve üst akış bağlantıları soldaki “Proxy'ler” altından yönetilir ve birden çok ortam tarafından paylaşılır. Üst akış yapılandırıldığında tam iki atlamalı zincir kullanılır; değişikliklerden sonra ortamı yeniden başlatın.";
 "在左侧「代理」中统一管理 HTTP / SOCKS5 代理，供多个环境复用。由 WebKit 直接连接，修改后需重启环境。" = "Soldaki Proxy'ler altından HTTP / SOCKS5 proxy'lerini yönetin ve profillerde yeniden kullanın. WebKit doğrudan bağlanır; değişikliklerden sonra profili yeniden başlatın.";
 "在左侧列表里选择要查看的项目。" = "Görüntülemek için kenar çubuğundan bir öğe seçin.";
 "在新标签页中打开图像" = "Görseli Yeni Sekmede Aç";
@@ -347,10 +284,8 @@
 "在页面中查找" = "Sayfada Bul";
 "地址" = "Adres";
 "基于 macOS 原生 WebKit 构建的多环境隔离浏览器\n\n%@" = "macOS WebKit üzerine kurulu yalıtılmış çok profilli tarayıcı.\n\n%@";
-"基于系统 WebKit 原生能力实现，不向网页注入任何篡改脚本。高级隐私保护、Safari 专有接口与字体、按语言收窄字体已默认开启；配置代理或节点时默认一并关闭 WebRTC，防止 STUN 泄露真实 IP。" = "Yerel WebKit yetenekleriyle uygulanır; sayfalara sahtecilik betiği enjekte edilmez. Gelişmiş Gizlilik Koruması, Safari'ye özgü API'ler ve fontlar ile dil tabanlı font daraltma varsayılan olarak açıktır; gerçek IP'nizin STUN ile sızmaması için proxy veya düğüm ayarlıyken WebRTC varsayılan olarak kapalıdır.";
+"基于系统 WebKit 原生能力实现，不向网页注入任何篡改脚本。高级隐私保护、Safari 专有接口与字体、按语言收窄字体已默认开启；配置代理时默认一并关闭 WebRTC，防止 STUN 泄露真实 IP。" = "Yerel WebKit yetenekleriyle uygulanır; sayfalara sahtecilik betiği enjekte edilmez. Gelişmiş Gizlilik Koruması, Safari'ye özgü API'ler ve fontlar ile dil tabanlı font daraltma varsayılan olarak açıktır; gerçek IP'nizin STUN ile sızmaması için proxy ayarlıyken WebRTC varsayılan olarak kapalıdır.";
 "填写一个出站对象，不是完整配置。可包含认证信息；复制或分享前请移除密码。" = "Tam yapılandırma değil, tek bir giden (outbound) nesnesi girin. Kimlik bilgileri içerebilir; kopyalamadan veya paylaşmadan önce parolayı kaldırın.";
-"填订阅网址（内容可以是 Base64 或逐行的节点链接），或者直接粘贴一条或多条节点链接：ss:// ss2022:// vless:// vmess:// trojan:// anytls:// socks://。添加时会立即解析一次节点；直接粘贴的链接保存在本机，hysteria2 等暂不支持的协议会跳过。" = "Bir abonelik URL'si (Base64 veya satır başına bir düğüm bağlantısı) girin ya da düğüm bağlantılarını yapıştırın: ss:// ss2022:// vless:// vmess:// trojan:// anytls:// socks://. Düğümler eklerken bir kez ayrıştırılır. Yapıştırılan bağlantılar yerelde saklanır; hysteria2 gibi desteklenmeyen protokoller atlanır.";
-"填订阅网址（内容可以是 Base64、逐行节点链接或 Hysteria2 Clash YAML），或者直接粘贴一条或多条节点链接：ss:// ss2022:// vless:// vmess:// trojan:// anytls:// socks://。添加时会立即解析一次节点；直接粘贴的链接保存在本机，TUIC 等暂不支持的协议会跳过；Hysteria2 请使用 Clash YAML 订阅。" = "Bir abonelik URL'si (Base64, satır başına bir düğüm bağlantısı veya Hysteria2 Clash YAML) girin ya da düğüm bağlantılarını yapıştırın: ss:// ss2022:// vless:// vmess:// trojan:// anytls:// socks://. Düğümler eklerken bir kez ayrıştırılır. Yapıştırılan bağlantılar yerelde saklanır; TUIC gibi desteklenmeyen protokoller atlanır; Hysteria2 için Clash YAML kullanın.";
 "备注" = "Notlar";
 "复制「%@」失败" = "“%@” Çoğaltılamadı";
 "复制全部设置，新环境不带 Cookie 和登录状态" = "Tüm ayarları kopyalar. Yeni profil çerez veya oturum durumu olmadan başlar.";
@@ -370,11 +305,8 @@
 "实际大小" = "Gerçek Boyut";
 "密码" = "Parola";
 "密码保存在 macOS 钥匙串中。保存后可供多个环境选择；已运行的环境需要重启后才会使用新设置。" = "Parola macOS Anahtar Zinciri'nde saklanır. Kaydedildikten sonra herhangi bir profil bu proxy'yi seçebilir; çalışan profiller yeni ayarları yeniden başlatınca alır.";
-"导入 %lld 个节点。" = "%lld düğüm içe aktarıldı.";
-"导入 %lld 个节点；跳过 %lld 个暂不支持的节点（%@）。" = "%lld düğüm içe aktarıldı; desteklenmeyen %lld düğüm atlandı (%@).";
 "导出为 PDF…" = "PDF Olarak Dışa Aktar…";
 "将标签页移到新窗口" = "Sekmeyi Yeni Pencereye Taşı";
-"将此代理用作前置的代理" = "Bunu üst akış olarak kullanan proxy'ler";
 "将网页与 Worker 内的 JavaScript 时区同步为当前环境的时区设置" = "Sayfalardaki ve worker'lardaki JavaScript saat dilimlerini profilin saat dilimi ayarıyla eşitler";
 "尚未关联环境。在新建或编辑环境的「独立代理」中选择此代理。" = "Henüz bağlı profil yok. Bir profil oluştururken veya düzenlerken “Bağımsız Proxy” altından bu proxy'yi seçin.";
 "尚未创建（首次启动后生成）" = "Henüz oluşturulmadı (ilk açılışta üretilir)";
@@ -388,7 +320,6 @@
 "已删除代理 %@" = "%@ proxy'si silindi";
 "已删除扩展 %@" = "%@ genişletmesi kaldırıldı";
 "已加载扩展：%@" = "Genişletme yüklendi: %@";
-"已同步 safarier-browser Skill 到 Claude Code 与 Codex 的技能目录。重新加载 Agent 的技能列表后，即可操作环境、填表和截图。其他客户端可导入指南。\n\n遇到验证码或需要确认的步骤，可用 agent focus 切回窗口人工完成。" = "safarier-browser Skill artık Claude Code ve Codex skill klasörleriyle eşitlendi. Ajanın skill listesini yeniledikten sonra profilleri yönetebilir, form doldurabilir ve ekran görüntüsü alabilir. Diğer istemciler kılavuzu içe aktarabilir.\n\nCAPTCHA veya onay adımı çıkarsa pencereye dönüp elle tamamlamak için ajan odağını kullanın.";
 "已启动 %@，pid %d，日志 %@" = "%@ başlatıldı, pid %d, günlük %@";
 "已启用" = "Etkin";
 "已在后台启动环境「%@」（%@）" = "“%@” profili arka planda başlatıldı (%@)";
@@ -409,7 +340,6 @@
 "已经有相同 ID 的记录。" = "Aynı kimliğe sahip bir kayıt zaten mevcut.";
 "已自动保存当前打开的标签页与登录状态，下次可在「历史记录」中一键恢复。" = "Açık sekmeler ve oturum durumu otomatik olarak kaydedildi. İstediğiniz zaman Geçmiş'ten geri yükleyebilirsiniz.";
 "已被删除的代理（%@）" = "Proxy silindi (%@)";
-"已配置前置连接" = "Üst akış yapılandırıldı";
 "帮助" = "Yardım";
 "常用" = "Yaygın";
 "常用语言" = "Yaygın Diller";
@@ -455,7 +385,6 @@
 "扩展的 manifest.json 无效或缺失。" = "Genişletmenin manifest.json dosyası geçersiz veya eksik.";
 "找不到 /Applications/Safari.app，保持 WebKit 默认 UA" = "/Applications/Safari.app bulunamadı; WebKit varsayılan kullanıcı aracısı korunuyor";
 "找不到 profile %@" = "Profil bulunamadı: %@";
-"找不到 sing-box（%@），订阅节点要靠它连出去。Safarier.app 里自带一份；单独用命令行版时请 brew install sing-box，或用环境变量 SAFARIER_SINGBOX 指定路径。" = "sing-box bulunamadı (%@); abonelik düğümlerinin bağlanması için gereklidir. Safarier.app kendi kopyasını içerir; komut satırı derlemesi kullanıyorsanız brew install sing-box çalıştırın veya SAFARIER_SINGBOX ortam değişkeniyle yolunu belirtin.";
 "找不到 subscription %@" = "Abonelik bulunamadı: %@";
 "找不到代理 %@" = "Proxy bulunamadı: %@";
 "找不到代理" = "Proxy bulunamadı";
@@ -463,7 +392,6 @@
 "找不到服务器" = "Sunucu bulunamadı";
 "找不到标签页 #%lld（当前共 %lld 个标签页）" = "#%lld numaralı sekme bulunamadı (%lld sekme açık)";
 "找不到环境「%@」（可传 Profile UUID 或环境名称）" = "“%@” profili bulunamadı (profil UUID'si veya profil adı girin)";
-"找不到订阅 %@" = "Abonelik bulunamadı: %@";
 "拷贝" = "Kopyala";
 "拷贝接入指南" = "Kurulum Kılavuzunu Kopyala";
 "拷贝环境诊断摘要" = "Ortam Tanılama Özetini Kopyala";
@@ -495,7 +423,6 @@
 "新建环境" = "Yeni Profil";
 "新建环境…" = "Yeni Profil…";
 "新建窗口" = "Yeni Pencere";
-"无前置时由 WebKit 直接连接。修改在关联环境下次启动时生效。" = "Üst akış olmadan WebKit doğrudan bağlanır. Değişiklikler bağlı bir ortam bir sonraki açılışında uygulanır.";
 "无效的 URL：%@" = "Geçersiz URL: %@";
 "无法启动「%@」" = "“%@” Başlatılamadı";
 "无法建立安全连接" = "Güvenli bağlantı kurulamadı";
@@ -503,20 +430,16 @@
 "无法打开元数据目录：%@" = "Meta veri klasörü açılamadı: %@";
 "无法打开该页面" = "Sayfa Açılamıyor";
 "无法打开页面" = "Sayfa Açılamıyor";
-"无法核验 sing-box 进程 %lld 的身份，已停止启动。" = "%lld numaralı sing-box sürecinin kimliği doğrulanamadı; başlatma iptal edildi.";
 "无法获取 SHA-256 校验文件，已放弃安装" = "SHA-256 sağlama toplamı dosyası alınamadığından kurulum iptal edildi.";
-"无法解析 Agent 响应：%@" = "Ajan yanıtı ayrıştırılamadı: %@";
 "无法解析代理服务器地址。" = "Proxy sunucu adresi çözümlenemedi.";
 "无法解析测试站点地址。" = "Test sitesi adresi çözümlenemedi.";
 "无法解码 snapshot JSON" = "Anlık görüntü JSON verisi çözülemedi";
 "无法识别版本号：%@" = "Tanınmayan sürüm numarası: %@";
 "无法读取扩展列表：%@" = "Genişletme listesi okunamadı: %@";
 "无法连接代理服务器，请检查地址、端口及服务是否开启。" = "Proxy sunucusuna bağlanılamadı; adresi, portu ve servisin çalışıp çalışmadığını kontrol edin.";
-"无法连接到环境 Agent Socket（%@, errno %d）" = "Profil ajan soketine bağlanılamadı (%@, errno %d)";
 "无法连接服务器" = "Sunucuya bağlanılamadı";
 "无法重新启动 Safarier" = "Safarier Yeniden Başlatılamadı";
 "无认证" = "Kimlik doğrulama yok";
-"既不是订阅网址（https://…），也不是节点链接（ss:// vless:// 等）或 Base64 订阅内容。" = "Bu ne bir abonelik URL'si (https://…), ne bir düğüm bağlantısı (ss://, vless:// vb.), ne de Base64 abonelik içeriğidir.";
 "日志：%@" = "Günlük: %@";
 "日语" = "Japonca";
 "时区" = "Saat Dilimi";
@@ -535,7 +458,7 @@
 "显示第 %lld 个标签页" = "%lld. Sekmeyi Göster";
 "显示网页检查器" = "Web Denetçisini Göster";
 "显示页面源代码" = "Sayfa Kaynağını Göster";
-"普通 WKWebView 没有 ApplePaySession、PushManager、navigator.mediaDevices，网页还能看到后来下载和用户安装的字体；可用 --spi safari 打开" = "Düz bir WKWebView'da ApplePaySession, PushManager ve navigator.mediaDevices eksiktir ve sayfalar indirilen/kullanıcı fontlarını görebilir; --spi safari ile etkinleştirin";
+"普通 WKWebView 没有 ApplePaySession、PushManager、navigator.mediaDevices，网页还能看到后来下载和用户安装的字体；可用 Safari API 打开" = "Düz bir WKWebView'da ApplePaySession, PushManager ve navigator.mediaDevices eksiktir ve sayfalar indirilen/kullanıcı fontlarını görebilir; Safari API ile etkinleştirin";
 "智能防跟踪没有确认开启（%@）" = "ITP'nin etkin olduğu doğrulanamadı (%@)";
 "智能防跟踪（ITP）开启（回读一致）" = "Akıllı Takip Engelleme (ITP) etkin (geri okuma doğrulandı)";
 "更新包里没有 Safarier.app" = "Güncelleme paketi Safarier.app içermiyor.";
@@ -547,7 +470,6 @@
 "未保存的修改" = "Kaydedilmemiş Değişiklikler";
 "未启用" = "Devre Dışı";
 "未找到" = "Bulunamadı";
-"未知 agent 子命令：%@（可用 skill、install-skill、spaces、open、snapshot、click、fill、type、click-xy、wait、focus、eval、screenshot、tab-list、tab-new、tab-close）" = "Bilinmeyen ajan alt komutu: %@ (kullanılabilir: skill, install-skill, spaces, open, snapshot, click, fill, type, click-xy, wait, focus, eval, screenshot, tab-list, tab-new, tab-close)";
 "未知" = "Bilinmiyor";
 "未知原因" = "Bilinmeyen neden";
 "未知命令：%@\n%@" = "Bilinmeyen komut: %@\n%@";
@@ -583,17 +505,13 @@
 "正在刷新…" = "Yenileniyor…";
 "正在启动" = "Başlatılıyor";
 "正在启动…" = "Başlatılıyor…";
-"正在拉取节点…" = "Düğümler alınıyor…";
 "正在替换并重启…" = "Yükleniyor ve yeniden başlatılıyor…";
 "正在校验 SHA-256…" = "SHA-256 doğrulanıyor…";
 "正在清理…" = "Temizleniyor…";
 "正在解压并验证签名…" = "Çıkarılıyor ve imza doğrulanıyor…";
 "正在通过完整两跳链路请求 HTTPS…" = "Tam iki atlamalı zincir üzerinden HTTPS isteniyor…";
 "正在通过此代理请求 HTTPS…" = "Bu proxy üzerinden HTTPS isteniyor…";
-"此代理已被「%@」用作前置，不能再添加前置。" = "Bu proxy “%@” tarafından üst akış olarak kullanılıyor; kendi üst akışı olamaz.";
-"此代理正被其他代理用作前置，不能再添加前置连接。" = "Başka bir proxy bunu üst akış olarak kullanıyor; kendisinin üst akışı olamaz.";
 "此网页" = "Bu sayfa";
-"此节点已不在订阅中，请重新选择。" = "Bu düğüm artık abonelikte değil. Başka bir tane seçin.";
 "每个环境有独立的 Cookie、存储、语言、时区和代理，在自己的窗口里运行。" = "Her profilin kendi çerezleri, depolaması, dili, saat dilimi ve proxy'si vardır ve kendi penceresinde çalışır.";
 "沙盒" = "Korumalı Alan";
 "沙盒模式" = "Korumalı Alan Modu";
@@ -601,8 +519,6 @@
 "没有从标准输入读到密码" = "Standart girdiden parola okunamadı";
 "没有找到与「%@」相符的历史记录" = "“%@” ile eşleşen geçmiş yok";
 "没有找到代理认证密码，请编辑代理并重新保存密码。" = "Proxy kimlik doğrulama parolası bulunamadı; proxy'yi düzenleyip parolayı tekrar kaydedin.";
-"没有找到节点链接。" = "Düğüm bağlantısı bulunamadı.";
-"没有节点" = "Düğüm Yok";
 "没有连接到互联网" = "İnternete bağlı değil";
 "法语" = "Fransızca";
 "泰语" = "Tayca";
@@ -616,9 +532,6 @@
 "添加个人收藏" = "Favori Ekle";
 "添加代理" = "Proxy Ekle";
 "添加代理…" = "Proxy Ekle…";
-"添加订阅" = "Abonelik Ekle";
-"添加订阅…" = "Abonelik Ekle…";
-"添加订阅失败：%@" = "Abonelik eklenemedi: %@";
 "清理" = "Temizle";
 "清理「%@」的数据失败" = "“%@” Verileri Temizlenemedi";
 "清理「%@」的沙盒数据？" = "“%@” Korumalı Alan Verileri Temizlensin mi?";
@@ -630,8 +543,7 @@
 "点击检测出口 IP ›" = "Çıkış IP'sini kontrol etmek için tıkla ›";
 "特性列表里没有 %@" = "Özellik listesi %@ içermiyor";
 "独立代理" = "Bağımsız Proxy";
-"独立代理、订阅节点和自定义代理只能选一个。" = "Yalnızca tek bir giden seçin: bağımsız proxy, abonelik düğümü veya özel proxy.";
-"独立代理由 WebKit 直接连接，无需 sing-box。修改在关联环境下次启动时生效。" = "Bağımsız proxy'ler sing-box olmadan doğrudan WebKit tarafından kullanılır. Değişiklikler bağlı bir profil bir sonraki açılışında uygulanır.";
+"请选择一种有效的出站方式。" = "Geçerli bir çıkış yolu seçin.";
 "独立数据沙盒" = "Yalıtılmış veri korumalı alanı";
 "独立沙盒" = "Yalıtılmış korumalı alan";
 "独立网站数据沙盒" = "Yalıtılmış site verisi korumalı alanı";
@@ -646,15 +558,12 @@
 "用户名" = "Kullanıcı Adı";
 "用户名和密码认证" = "Kullanıcı Adı ve Parola Doğrulaması";
 "用户名：%@ · 密码保存在钥匙串" = "Kullanıcı Adı: %@ · Parola Anahtar Zinciri'nde saklanır";
-"用法：\n  safarier profile list\n  safarier profile create --name NAME [--mode persistent|ephemeral] [--lang proxy|timezone|en-US,en] [--tz proxy|system|America/Los_Angeles] [--url https://example.com] [--proxy PROXY_ID | --sub SUBSCRIPTION_ID --node NODE_NAME] [--device MODEL] [--notes TEXT] [--spi default|none|all|afp,tz,webrtc,safari,webgpu,fontlist]\n  safarier profile update PROFILE_ID [--name NAME] [--lang proxy|timezone|en-US,en] [--tz proxy|system|ZONE] [--url URL|none] [--proxy PROXY_ID|none | --sub SUBSCRIPTION_ID --node NODE_NAME | --node none] [--device MODEL|none] [--notes TEXT] [--spi default|none|all|afp,tz,webrtc,safari,webgpu,fontlist]\n  safarier profile clone PROFILE_ID [--name NAME]\n  safarier profile delete PROFILE_ID [--purge-data]\n  safarier proxy list\n  safarier proxy add --name NAME --kind socks5|httpConnect --host HOST --port PORT [--username USER] [--password-stdin] [--upstream-proxy ID | --upstream-sub ID --upstream-node NAME | --upstream-json-file PATH]\n  safarier proxy update PROXY_ID [--upstream-proxy ID|none | --upstream-sub ID --upstream-node NAME | --upstream-json-file PATH]\n  safarier proxy delete PROXY_ID\n  safarier sub add --name NAME --url URL|节点链接|-\n  safarier sub list\n  safarier sub update [SUBSCRIPTION_ID]\n  safarier sub nodes SUBSCRIPTION_ID\n  safarier device list\n  safarier ext list\n  safarier ext safari\n  safarier ext add PATH [--profile PROFILE_ID --yes]\n  safarier ext enable NAME_OR_ID --profile PROFILE_ID --yes\n  safarier ext disable NAME_OR_ID --profile PROFILE_ID\n  safarier ext remove NAME_OR_ID\n  safarier launch PROFILE_ID [--url URL] [--spi LIST] [--background]\n  safarier probe PROFILE_ID [--url URL] [--spi LIST]\n  safarier agent skill | install-skill | spaces\n  safarier agent open PROFILE_ID_OR_NAME [URL] [--background] [--new-tab]\n  safarier agent snapshot PROFILE_ID_OR_NAME [--tab N]\n  safarier agent click PROFILE_ID_OR_NAME REF_OR_SELECTOR [--tab N]\n  safarier agent fill PROFILE_ID_OR_NAME REF_OR_SELECTOR TEXT [--tab N]\n  safarier agent type PROFILE_ID_OR_NAME REF_OR_SELECTOR TEXT [--delay-ms 30] [--tab N]\n  safarier agent click-xy PROFILE_ID_OR_NAME X Y [--hold-ms MS] [--tab N]\n  safarier agent wait PROFILE_ID_OR_NAME SELECTOR_OR_TEXT [--timeout-ms 10000] [--tab N]\n  safarier agent focus PROFILE_ID_OR_NAME [--tab N]\n  safarier agent eval PROFILE_ID_OR_NAME JS_CODE [--tab N]\n  safarier agent screenshot PROFILE_ID_OR_NAME OUTPUT_PATH [--tab N]\n  safarier agent tab-list | tab-new | tab-close PROFILE_ID_OR_NAME [--tab N]\n--sub/--node：出站走订阅里的节点（按节点名匹配，名字带空格时加引号）；启动时自动起 sing-box 转成本地 SOCKS5。\n       和 --proxy 二选一：设了一个就清掉另一个。\n--lang/--tz：proxy（或 auto）= 跟随代理，每次启动按代理出口 IP 的国家自动设置；直连时按这台 Mac 当前网络（含系统级 VPN）的出口 IP；\n       --lang timezone（兼容 system / none）= 按生效时区匹配；--tz system（或 none）= 跟随系统时区。\n       其它值是语言标签（逗号分隔）或时区标识。未自定义语言时优先匹配生效时区，无地区时区时跟随系统。\n--device：模拟机型（见 device list），决定浏览窗口的默认视口尺寸、比例和屏幕色域 / HDR。\n--spi：系统 WebKit 原生隐私能力。afp=高级隐私保护（反指纹），tz=引擎层时区同步，webrtc=关闭 WebRTC，\n       safari=打开 Safari 专有接口（ApplePaySession、PushManager、navigator.mediaDevices），并像 Safari 一样关闭用户安装字体，\n       webgpu=打开 WebGPU（真 Safari 在 macOS 15 上没有，打开后和真 Safari 不一致），\n       fontlist=按环境语言过滤内置与下载的中日韩专用字体（如英文环境隐藏宋体、冬青黑体、苹方），保留通用字体回退。\n       新建环境默认 default（afp,tz,safari,fontlist）；all 是全部六项。launch/probe 上的 --spi 只覆盖这一次运行。\nsub add --url：订阅网址（http / https / file），或直接给节点链接（ss:// ss2022:// vless:// vmess:// trojan:// anytls:// socks://，\n       多条用换行分隔，也可以是 Base64；- 表示从标准输入读）。直接给的链接保存在元数据目录的 subscriptions-inline/ 里，\n       sub update 时重新读它。订阅里 hysteria2 等暂不支持的协议会跳过，其余节点照常导入。\nprofile clone：复制全部设置到新环境（新 ID，不复制 Cookie 等网站数据），默认名字加「副本」。\n前置连接：本机 → 前置代理/节点 → 当前代理 → 网站。仅支持两跳；--upstream-proxy none 清除前置。\n       自定义前置从文件读取单个 sing-box 出站 JSON，避免认证信息出现在命令行参数中。\n环境变量 SAFARIER_HOME 可覆盖元数据目录（默认 ~/Library/Application Support/Safarier）。" = "Kullanım:\n  safarier profile list\n  safarier profile create --name NAME [--mode persistent|ephemeral] [--lang proxy|timezone|en-US,en] [--tz proxy|system|America/Los_Angeles] [--url https://example.com] [--proxy PROXY_ID | --sub SUBSCRIPTION_ID --node NODE_NAME] [--device MODEL] [--notes TEXT] [--spi default|none|all|afp,tz,webrtc,safari,webgpu,fontlist]\n  safarier profile update PROFILE_ID [--name NAME] [--lang proxy|timezone|en-US,en] [--tz proxy|system|ZONE] [--url URL|none] [--proxy PROXY_ID|none | --sub SUBSCRIPTION_ID --node NODE_NAME | --node none] [--device MODEL|none] [--notes TEXT] [--spi default|none|all|afp,tz,webrtc,safari,webgpu,fontlist]\n  safarier profile clone PROFILE_ID [--name NAME]\n  safarier profile delete PROFILE_ID [--purge-data]\n  safarier proxy list\n  safarier proxy add --name NAME --kind socks5|httpConnect --host HOST --port PORT [--username USER] [--password-stdin] [--upstream-proxy ID | --upstream-sub ID --upstream-node NAME | --upstream-json-file PATH]\n  safarier proxy update PROXY_ID [--upstream-proxy ID|none | --upstream-sub ID --upstream-node NAME | --upstream-json-file PATH]\n  safarier proxy delete PROXY_ID\n  safarier sub add --name NAME --url URL|NODE_LINK|-\n  safarier sub list\n  safarier sub update [SUBSCRIPTION_ID]\n  safarier sub nodes SUBSCRIPTION_ID\n  safarier device list\n  safarier ext list\n  safarier ext safari\n  safarier ext add PATH [--profile PROFILE_ID --yes]\n  safarier ext enable NAME_OR_ID --profile PROFILE_ID --yes\n  safarier ext disable NAME_OR_ID --profile PROFILE_ID\n  safarier ext remove NAME_OR_ID\n  safarier launch PROFILE_ID [--url URL] [--spi LIST] [--background]\n  safarier probe PROFILE_ID [--url URL] [--spi LIST]\n  safarier agent skill | install-skill | spaces\n  safarier agent open PROFILE_ID_OR_NAME [URL] [--background] [--new-tab]\n  safarier agent snapshot PROFILE_ID_OR_NAME [--tab N]\n  safarier agent click PROFILE_ID_OR_NAME REF_OR_SELECTOR [--tab N]\n  safarier agent fill PROFILE_ID_OR_NAME REF_OR_SELECTOR TEXT [--tab N]\n  safarier agent type PROFILE_ID_OR_NAME REF_OR_SELECTOR TEXT [--delay-ms 30] [--tab N]\n  safarier agent click-xy PROFILE_ID_OR_NAME X Y [--hold-ms MS] [--tab N]\n  safarier agent wait PROFILE_ID_OR_NAME SELECTOR_OR_TEXT [--timeout-ms 10000] [--tab N]\n  safarier agent focus PROFILE_ID_OR_NAME [--tab N]\n  safarier agent eval PROFILE_ID_OR_NAME JS_CODE [--tab N]\n  safarier agent screenshot PROFILE_ID_OR_NAME OUTPUT_PATH [--tab N]\n  safarier agent tab-list | tab-new | tab-close PROFILE_ID_OR_NAME [--tab N]\n--sub/--node: giden trafik abonelikteki bir düğüm üzerinden geçer (düğüm adıyla eşleşir; boşluk içeren adları tırnak içine alın); sing-box açılışta otomatik başlatılır ve yerel SOCKS5 proxy olarak sunulur.\n       --proxy ile birlikte kullanılamaz: birini ayarlamak diğerini temizler.\n--lang/--tz: proxy (veya auto) = proxy'yi izle, her açılışta çıkış IP'sinin ülkesine göre ayarlanır; proxy yoksa bu Mac'in ağının (sistem genelindeki VPN dahil) çıkış IP'sine göre;\n       --lang timezone (veya system / none) = etkin saat dilimiyle eşleş; --tz system (veya none) = sistem saat dilimini izle.\n       Diğer değerler virgülle ayrılmış dil etiketleri veya saat dilimi kimliğidir. Diller özelleştirilmedikçe önce etkin saat dilimiyle eşleşir, bölgesel bir saat dilimi yoksa sistemi izler.\n--device: simüle edilen cihaz modeli (bkz. device list); tarayıcı penceresinin varsayılan görünüm alanı boyutunu, ölçeği ve renk gamını / HDR'yi ayarlar.\n--spi: yerel WebKit gizlilik özellikleri. afp=Gelişmiş Gizlilik Koruması (parmak izi engelleme), tz=motor düzeyi saat dilimi eşitleme, webrtc=WebRTC'yi devre dışı bırak,\n       safari=Safari'ye özgü arayüzleri etkinleştir (ApplePaySession, PushManager, navigator.mediaDevices) ve Safari gibi kullanıcı fontlarını devre dışı bırak,\n       webgpu=WebGPU'yu etkinleştir (macOS 15'teki gerçek Safari'de bulunmadığından açmak Safari'den ayrışmaya yol açar),\n       fontlist=yerleşik ve indirilen CJK'ye özgü fontları profil diline göre filtrele (ör. İngilizce profillerde Songti, Hiragino Sans GB ve PingFang'ı gizle), genel font yedeğini koru.\n       Yeni profillerde varsayılan default (afp,tz,safari,fontlist); all altısını birden açar. launch/probe üzerindeki --spi yalnızca o çalıştırmayı geçersiz kılar.\nsub add --url: abonelik URL'si (http / https / file) veya satır içi düğüm bağlantıları (ss:// ss2022:// vless:// vmess:// trojan:// anytls:// socks://,\n       birden çok bağlantı yeni satırla ayrılır; Base64 de kabul edilir; - standart girdiden okur). Satır içi bağlantılar meta veri dizinindeki subscriptions-inline/\n       klasöründe saklanır ve sub update sırasında yeniden okunur. Henüz desteklenmeyen protokoller (ör. hysteria2) atlanır; diğer düğümler normal şekilde içe aktarılır.\nprofile clone: tüm ayarları yeni bir profile kopyalar (yeni kimlik; çerez gibi site verileri kopyalanmaz); varsayılan ada “kopya” eki eklenir.\nupstream: bu Mac → üst akış proxy/düğümü → bu proxy → web sitesi. Yalnızca iki atlama desteklenir; --upstream-proxy none üst akışı temizler.\n       Özel bir üst akış (--upstream-json-file), tek bir sing-box giden JSON nesnesi içeren bir dosyadan okunur; böylece kimlik bilgileri komut satırı argümanlarında asla görünmez.\nSAFARIER_HOME ortam değişkeni meta veri dizinini geçersiz kılar (varsayılan ~/Library/Application Support/Safarier).";
 "电话号码识别" = "Telefon numarası algılama";
 "留空保留原密码" = "Mevcut parolayı korumak için boş bırakın";
 "登录" = "Oturum Aç";
 "登录「%@」" = "“%@” İçin Oturum Aç";
 "白名单只有 %lld 个名字，异常偏少，没有设置" = "İzin listesinde yalnızca %lld ad var, bu olağan dışı derecede az; uygulanmadı";
-"目前仅支持两跳，请选择未配置前置连接的代理。" = "Yalnızca iki atlama desteklenir; kendi üst akışı olmayan bir proxy seçin.";
 "目标视口 %lld×%lld，屏幕放不下，实际视口缩小为 %lld×%lld" = "Hedef görünüm alanı %lld×%lld ekrana sığmıyor; gerçek görünüm alanı %lld×%lld boyutuna ölçeklendi.";
-"直接粘贴的节点链接（保存在本机）" = "Yapıştırılan düğüm bağlantısı (yerelde saklanır)";
 "直连" = "Doğrudan";
 "确定要清除环境「%@」的所有历史记录吗？" = "“%@” ortamının tüm geçmişi temizlensin mi?";
 "确认关闭环境「%@」的浏览窗口吗？" = "“%@” ortamının tarayıcı penceresi kapatılsın mı?";
@@ -665,7 +574,6 @@
 "立即更新并重启" = "Güncelle ve Yeniden Başlat";
 "端口" = "Port";
 "端口必须是 1–65535 之间的整数。" = "Port 1 ile 65535 arasında bir tam sayı olmalıdır.";
-"等待 Agent 响应超时" = "Ajan yanıtı beklenirken zaman aşımına uğradı";
 "简体中文" = "Çince (Basitleştirilmiş)";
 "管理已安装扩展…" = "Kurulu Genişletmeleri Yönet…";
 "粘贴" = "Yapıştır";
@@ -677,7 +585,6 @@
 "繁体中文（台湾）" = "Çince (Geleneksel, Tayvan)";
 "繁体中文（香港）" = "Çince (Geleneksel, Hong Kong)";
 "绑定环境" = "Profiller";
-"绑定的订阅已经不存在。" = "Bağlı abonelik artık mevcut değil.";
 "结束运行" = "Durdur";
 "给了 --username 就要用 --password-stdin 提供密码" = "--username verildiğinde parolayı --password-stdin ile sağlayın";
 "缓存推测校验" = "Öngörülü önbellek doğrulaması";
@@ -707,38 +614,14 @@
 "已关闭会绕过代理的功能：%@" = "Proxy'yi atlayan özellikler kapatıldı: %@";
 "本机引擎没有：%@" = "Bu motorda yok: %@";
 "脚本执行失败：%@" = "Betik başarısız: %@";
-"自定义 sing-box" = "Özel sing-box";
 "自定义" = "Özel";
-"自定义代理（经 sing-box）" = "Özel proxy (sing-box üzerinden)";
-"自定义前置" = "Özel Üst Akış";
 "自定义起始页" = "Başlangıç Sayfasını Özelleştir";
-"节点" = "Düğüm";
-"节点缺失" = "Düğüm Eksik";
 "芯片规格" = "Çip";
 "英语（美国）" = "İngilizce (ABD)";
 "英语（英国）" = "İngilizce (Birleşik Krallık)";
 "西班牙语" = "İspanyolca";
 "视口 %lld×%lld" = "Görünüm Alanı %lld×%lld";
 "视口尺寸和纵横比、devicePixelRatio、显示器分辨率与可用区域、P3 色域和 HDR（网页的 color-gamut / dynamic-range 媒体查询）按机型设置，宿主机屏幕放不下时初始窗口等比缩小。高级隐私保护和机型互不影响：开启时网页的 screen 和 outer 尺寸随视口收敛，和真 Safari 无痕窗口一样；关闭时网页的 screen 报目标机型显示器的分辨率（台式机按搭配的显示器算），可用高度扣掉菜单栏。CPU 核数和 GPU 名称按真 Safari 的规则给：WebKit 只报 4 或 8 核、GPU 一律写「Apple GPU」，所以这几款机型在真 Safari 里都是 8 核 · Apple GPU，写成芯片规格反而露馅。" = "Görünüm alanı boyutu ve en-boy oranı, devicePixelRatio, ekran çözünürlüğü ve kullanılabilir alan, P3 renk gamı ve HDR cihaz modelini izler; ilk pencere ana ekrana sığmazsa orantılı olarak küçültülür. Gelişmiş Gizlilik Koruması ve cihaz modeli bağımsızdır: açıkken ekran ve dış boyutlar gerçek Safari gizli penceresi gibi görünüm alanına daralır; kapalıyken hedef modelin ekran çözünürlüğü bildirilir. CPU çekirdek sayısı ve GPU adı gerçek Safari kurallarını izler (WebKit yalnızca 4 veya 8 çekirdek ve “Apple GPU” bildirir).";
-"订阅" = "Abonelikler";
-"订阅「%@」节点「%@」（经 sing-box）" = "“%@” aboneliği “%@” düğümü (sing-box üzerinden)";
-"订阅「%@」还在使用" = "“%@” Aboneliği Hâlâ Kullanılıyor";
-"订阅「%@」里没有节点「%@」。" = "“%@” aboneliğinde “%@” düğümü yok.";
-"订阅「%@」里没有节点「%@」（用 sub nodes %@ 查看）" = "“%@” aboneliğinde “%@” düğümü yok (sub nodes %@ ile kontrol edin)";
-"订阅内容既不是 UTF-8 文本，也不是合法的 Base64。" = "Abonelik içeriği ne UTF-8 metin ne de geçerli Base64.";
-"订阅名称不能为空。" = "Abonelik adı boş olamaz.";
-"订阅名称太长（%lld 个字符，最多 128）。" = "Abonelik adı çok uzun (%lld karakter; en fazla 128).";
-"订阅已删除" = "Abonelik silindi";
-"订阅服务器返回 HTTP %lld。" = "Abonelik sunucusu HTTP %lld döndürdü.";
-"订阅节点" = "Abonelik Düğümü";
-"订阅这次返回的内容里没有可用节点，保留原来的 %lld 个节点。" = "Abonelik bu sefer kullanılabilir düğüm döndürmedi; mevcut %lld düğüm korundu.";
-"订阅里有一行无法解析（%@://…）。" = "Abonelikteki bir satır ayrıştırılamadı (%@://…).";
-"订阅里有不完整的节点：%@。" = "Abonelik eksik alanlı bir düğüm içeriyor: %@.";
-"订阅里有节点使用了 sing-box 不支持的 Shadowsocks 加密方式「%@」。" = "Abonelikteki bir düğüm sing-box'ın desteklemediği bir Shadowsocks şifrelemesi kullanıyor: “%@”.";
-"订阅里没有可识别的节点，点「刷新订阅」重新拉取。" = "Bu abonelikte tanınan düğüm yok. Tekrar almak için “Aboneliği Yenile”ye tıklayın.";
-"订阅链接" = "Abonelik Bağlantısı";
-"订阅链接只能是 http、https 或 file，现在是「%@」。" = "Abonelik URL'si http, https veya file olmalıdır; şu an “%@”.";
-"订阅链接缺少主机名。" = "Abonelik URL'sinde ana bilgisayar adı eksik.";
 "认证" = "Kimlik Doğrulama";
 "记录不存在，可能已经在别处删除。" = "Kayıt mevcut değil; başka bir yerde silinmiş olabilir.";
 "访问 GitHub 主页" = "GitHub'ı Ziyaret Et";
@@ -756,13 +639,10 @@
 "请填写服务器地址和 1–65535 之间的端口。" = "Bir sunucu adresi ve 1 ile 65535 arasında bir port girin.";
 "请填写认证密码。编辑已有代理时留空可保留原密码。" = "Kimlik doğrulama parolasını girin. Düzenlerken mevcut parolayı korumak için boş bırakın.";
 "请填写语言标签（例如 en-US, en），或改选「跟随系统」。" = "Bir dil etiketi girin (ör. en-US, en) veya Sistemi İzle'yi seçin.";
-"请提供前置连接选项；--upstream-proxy none 清除前置" = "Bir üst akış seçeneği belirtin; --upstream-proxy none üst akışı temizler";
 "请求格式无效：%@" = "Geçersiz istek biçimi: %@";
 "请求耗时" = "İstek Süresi";
 "请输入密码" = "Parola girin";
 "请选择代理。" = "Bir proxy seçin.";
-"请选择订阅和节点。" = "Bir abonelik ve bir düğüm seçin.";
-"请选择订阅里的节点。" = "Abonelikten bir düğüm seçin.";
 "读取数据失败" = "Veriler Yüklenemedi";
 "调用失败：%@" = "Çağrı başarısız: %@";
 "起始网址只能是 http 或 https，现在是「%@」。" = "Başlangıç sayfası URL'si http veya https olmalıdır; şu an “%@”.";
@@ -770,7 +650,6 @@
 "超时（%lld 秒）" = "%lld saniye sonra zaman aşımına uğradı";
 "跟随代理" = "Proxy'yi İzle";
 "跟随代理（按出口 IP 自动匹配）" = "Proxy'yi İzle (çıkış IP'sine göre otomatik eşleşme)";
-"跟随代理：每次启动经代理查询出口 IP 所在国家，自动设置语言和时区（时区跟随时一并开启引擎层时区同步）；查询失败时按节点名称推断，仍无法判断则跟随系统。" = "Proxy'yi İzle her açılışta proxy üzerinden çıkış IP'sinin ülkesini sorgular ve dili ile saat dilimini otomatik ayarlar (motor düzeyi saat dilimi eşitlemesi de açılır); sorgu başarısız olursa düğüm adından çıkarım yapar, belirlenemezse Sistemi İzle'ye döner.";
 "跟随系统" = "Sistemi İzle";
 "跟随系统时使用宿主机的语言和时区。" = "Sistemi İzle ana Mac'in dilini ve saat dilimini kullanır.";
 "跟随系统时区" = "Sistem saat dilimini izler";
@@ -785,15 +664,10 @@
 "还没有日志" = "Henüz günlük yok";
 "还没有独立代理。请先在管理窗口左侧的「代理」中添加 HTTP 或 SOCKS5 代理。" = "Henüz bağımsız proxy yok. Önce yönetici penceresindeki Proxy'ler altından bir HTTP veya SOCKS5 proxy ekleyin.";
 "还没有环境" = "Henüz profil yok";
-"还没有订阅" = "Henüz abonelik yok";
 "这个环境已经在运行。" = "Bu profil zaten çalışıyor.";
 "这个环境正在运行，修改在下次启动时生效" = "Bu profil çalışıyor; değişiklikler sonraki açılışta uygulanır.";
-"这个环境的 sing-box 已经在运行。" = "Bu ortam için sing-box zaten çalışıyor.";
-"这个环境的 sing-box 没有在运行。" = "Bu ortam için sing-box çalışmıyor.";
 "这个网站已经在个人收藏里了" = "Bu site zaten Favoriler'de";
-"这些代理仍将它用作前置：%@。请先更换前置连接。" = "Bu proxy'ler onu hâlâ üst akış olarak kullanıyor: %@. Önce üst akışlarını değiştirin.";
 "这些环境仍在使用此代理：%@。请先在环境中更换出站。" = "Bu profiller bu proxy'yi hâlâ kullanıyor: %@. Önce giden ayarlarını değiştirin.";
-"这些环境绑定了它的节点：%@。先在环境里换掉出站再删除。" = "Bu profiller onun düğümlerini kullanıyor: %@. Silmeden önce giden ayarlarını değiştirin.";
 "这是临时无痕环境，关闭后所有网站数据将立即销毁。" = "Bu geçici bir özel ortamdır. Kapattığınız anda tüm site verileri yok edilir.";
 "进入全屏幕" = "Tam Ekrana Gir";
 "进程池配置回读一致" = "Süreç havuzu yapılandırması geri okuması doğrulandı";
@@ -808,14 +682,8 @@
 "退出码 %lld" = "çıkış kodu %lld";
 "退格键不后退" = "Geri tuşu geri gitmez";
 "选择代理" = "Proxy Seç";
-"选择前置代理" = "Üst Akış Proxy'si Seç";
-"选择前置节点" = "Üst Akış Düğümü Seç";
 "选择包含 manifest.json 的扩展目录或 .appex 扩展包" = "manifest.json içeren bir genişletme klasörü veya .appex genişletme paketi seçin.";
 "选择时区" = "Saat Dilimi Seç";
-"选择环境、代理或订阅" = "Bir Profil, Proxy veya Abonelik Seçin";
-"选择节点…" = "Düğüm Seç…";
-"选择订阅" = "Abonelik Seç";
-"通过前置连接当前出口，任一跳失败都会阻止访问。修改在关联环境下次启动时生效。" = "Bu çıkışa üst akış üzerinden bağlanır; herhangi bir atlama başarısız olursa erişim engellenir. Değişiklikler bağlı bir ortam bir sonraki açılışında uygulanır.";
 "通过所选代理访问 Cloudflare HTTPS，最多等待 %lld 秒，不回退直连。结果仅代表此测试站点，不修改代理配置。" = "Seçilen proxy üzerinden Doğrudan bağlantıya düşmeden en fazla %lld saniye bekleyerek Cloudflare'e HTTPS erişimini test eder. Sonuç yalnızca bu test sitesini yansıtır ve proxy ayarlarını değiştirmez.";
 "配置保存失败，且原密码未能恢复。请重新设置该代理的认证密码。" = "Yapılandırma kaydedilemedi ve önceki parola geri yüklenemedi. Proxy'nin kimlik doğrulama parolasını tekrar ayarlayın.";
 "重做" = "Yinele";
@@ -827,9 +695,6 @@
 "重新读取数据" = "Verileri Yeniden Yükle";
 "重新载入此页面" = "Bu sayfayı yeniden yükle";
 "重新载入页面" = "Sayfayı Yeniden Yükle";
-"链式代理测试" = "Proxy zinciri testi";
-"链式代理配置无效。" = "Geçersiz proxy zinciri yapılandırması.";
-"链式代理需要先解析完整链路，已阻止直接连接出口。" = "Önce proxy zinciri çözümlenmelidir; çıkışa doğrudan bağlanmak engellendi.";
 "隐私与指纹保护" = "Gizlilik ve Parmak İzi";
 "隐私保护" = "Gizlilik koruması";
 "隐私报告" = "Gizlilik Raporu";
@@ -855,15 +720,11 @@
 "；" = "; ";
 "；%@" = "; %@";
 
-"找不到 Mieru。请使用包含 Mieru 的新版 Safarier，或用 SAFARIER_MIERU 指定可执行文件。" = "Mieru bulunamadı. Mieru içeren bir Safarier derlemesi kullanın veya SAFARIER_MIERU değişkenini çalıştırılabilir dosyasına ayarlayın.";
 
-"Mieru 节点参数无效，请检查用户名、密码、传输和多路复用设置。" = "Geçersiz Mieru düğümü. Kullanıcı adı, parola, aktarım ve çoklama ayarlarını kontrol edin.";
 
-"Clash 订阅格式错误，或节点参数不完整、不受支持。" = "Geçersiz Clash aboneliği veya eksik ya da desteklenmeyen düğüm seçenekleri.";
 
 "等待测试" = "Kuyrukta";
 
-"订阅「%@」节点「%@」（经 Mieru）" = "“%@” aboneliği, “%@” düğümü (Mieru üzerinden)";
 
 "正在测试延迟…" = "Gecikme test ediliyor…";
 
@@ -873,11 +734,9 @@
 
 "HTTPS 延迟" = "HTTPS Gecikmesi";
 
-"测试前置延迟" = "Üst Akış Gecikmesini Test Et";
 
 "测试当前列表" = "Listelenen Düğümleri Test Et";
 
-"切换延迟升序或降序，失败节点始终置底。" = "Artan ve azalan gecikme sıralaması arasında geçiş yapar. Başarısız düğümler her zaman altta kalır.";
 "延迟从低到高" = "Gecikme: düşükten yükseğe";
 "延迟从高到低" = "Gecikme: yüksekten düşüğe";
 
@@ -885,15 +744,13 @@
 
 "测试全部延迟" = "Tüm Gecikmeleri Test Et";
 
-"选择 Clash YAML 文件…" = "Clash YAML Dosyası Seç…";
 
-"可填写订阅网址、粘贴节点链接或 Clash YAML，也可选择本地文件。Clash 支持 HTTP / HTTPS、SOCKS5、Shadowsocks / SS2022、VMess、Trojan、AnyTLS、VLESS / Reality、Mieru 和 Hysteria2；只导入节点，不应用文件中的路由或 DNS 设置。" = "Bir abonelik URL'si girin, düğüm bağlantıları ya da Clash YAML yapıştırın veya yerel bir dosya seçin. Clash; HTTP / HTTPS, SOCKS5, Shadowsocks / SS2022, VMess, Trojan, AnyTLS, VLESS / Reality, Mieru ve Hysteria2 destekler. Yalnızca düğümler içe aktarılır; yönlendirme ve DNS ayarları uygulanmaz.";
 
 "跟随时区" = "Saat Dilimini İzle";
 
 "自动语言按配置的时区匹配；未设置地区时区时跟随系统。自定义语言优先，字体按生效语言过滤。修改后需重启环境。" = "Otomatik diller yapılandırılan saat dilimiyle eşleşir veya bölgesel saat dilimi ayarlı değilse sistemi izler. Özel diller önceliklidir; fontlar etkin dillere göre filtrelenir. Değişikliklerden sonra profili yeniden başlatın.";
 
-"跟随代理：每次启动经代理查询出口地区和时区，时区跟随时一并开启引擎层同步。自动语言优先匹配生效时区；查询失败时按节点名称推断，仍无法判断则跟随系统。自定义语言优先。" = "Proxy'yi İzle: her açılışta proxy üzerinden çıkış bölgesini ve saat dilimini sorgular ve saat dilimini izlerken motor saat dilimi eşitlemesini açar. Otomatik diller önce etkin saat dilimiyle eşleşir; sorgu başarısız olursa düğüm adından çıkarım yapılır, ardından sistem izlenir. Özel diller önceliklidir.";
+"跟随代理：每次启动经代理查询出口地区和时区，时区跟随时一并开启引擎层同步。自动语言优先匹配生效时区；查询失败时按代理名称推断，仍无法判断则跟随系统。自定义语言优先。" = "Proxy'yi İzle: her açılışta proxy üzerinden çıkış bölgesini ve saat dilimini sorgular ve saat dilimini izlerken motor saat dilimi eşitlemesini açar. Otomatik diller önce etkin saat dilimiyle eşleşir; sorgu başarısız olursa proxy adından çıkarım yapılır, ardından sistem izlenir. Özel diller önceliklidir.";
 
 "请填写语言标签（例如 en-US, en），或改选「跟随时区」。" = "Dil etiketleri girin (örneğin en-US, en) veya Saat Dilimini İzle'yi seçin.";
 
@@ -957,13 +814,9 @@
 "本机网络（%@）" = "Yerel Ağ (%@)";
 "本机网络" = "Yerel Ağ";
 "强制使用本机网络" = "Yerel Ağı Zorla";
-"即使电脑开着 Clash 等代理软件或 VPN，这个窗口也直接走本地 Wi-Fi / 网线，不影响其他软件。" = "Bu Mac'te Clash veya VPN çalışıyor olsa bile bu pencere diğer uygulamaları etkilemeden doğrudan yerel Wi-Fi veya Ethernet üzerinden bağlanır.";
 "如果当前连不上本地网络，窗口会直接停止加载，不会偷偷切回代理软件。切换 Wi-Fi 或网线后，重启本环境即可生效。" = "Yerel ağa ulaşılamazsa sayfalar sistem vekil sunucularına geçmek yerine yüklemeyi durdurur. Wi-Fi ve Ethernet arasında geçiş yaptıktan sonra bu ortamı yeniden başlatın.";
 "不设置应用内代理；如果电脑开着代理软件或 VPN，这个窗口会跟着电脑一起走。" = "Uygulama içi vekil sunucu ayarlanmadı; bu Mac'te sistem vekil sunucusu veya VPN etkinse bu pencere onu izler.";
 "profile create/update 的 --bypass-system-proxy 可在直连模式下强制使用本机网络（绕过系统代理与 TUN），与 --proxy/--sub/--node 互斥；--no-bypass-system-proxy 关闭该选项。" = "Doğrudan modda yerel fiziksel ağ erişimini zorlamak (sistem vekil sunucularını ve TUN'u atlamak) için profile create/update komutunda --bypass-system-proxy kullanın; --proxy/--sub/--node ile birlikte kullanılamaz. Kapatmak için --no-bypass-system-proxy kullanın.";
-"--bypass-system-proxy 不能和 --proxy 或 --sub/--node 同时使用" = "--bypass-system-proxy, --proxy veya --sub/--node ile birlikte kullanılamaz";
-"--bypass-system-proxy 和 --no-bypass-system-proxy 不能同时使用" = "--bypass-system-proxy ve --no-bypass-system-proxy birlikte kullanılamaz";
-"--bypass-system-proxy 不能和已绑定的代理或节点同时使用，请先传入 --proxy none 或 --node none" = "Bir vekil sunucu veya düğüm bağlıyken --bypass-system-proxy kullanılamaz; önce --proxy none veya --node none geçin";
 
 /* 浏览器 ⌘D 添加启动页签 */
 "添加到启动页签…" = "Başlangıç Sekmelerine Ekle…";
@@ -987,10 +840,7 @@
 "已设为首页启动页签（共 %lld 项）" = "Ana Sayfa başlangıç sekmesi yapıldı (toplam %lld)";
 "已重新启用启动页签" = "Başlangıç sekmesi yeniden etkinleştirildi";
 "已撤销更改" = "Değişiklik geri alındı";
-"重命名订阅…" = "Aboneliği Yeniden Adlandır…";
 "重命名…" = "Yeniden Adlandır…";
-"重命名订阅" = "Aboneliği Yeniden Adlandır";
-"只修改显示名称，订阅链接、已导入的节点和环境绑定保持不变。" = "Yalnızca görünen ad değişir. Abonelik bağlantısı, içe aktarılan düğümler ve ortam bağlamaları aynı kalır.";
 "已锁定的本机网卡「%@」（%@）当前未连接或已不可用，已中止启动（绝不回退到其他网卡或代理软件）。" = "Sabitlenen yerel ağ arayüzü “%@” (%@) şu anda bağlı değil veya kullanılamıyor. Başlatma iptal edildi (başka arayüze veya proxy yazılımına geri dönülmez).";
 "不允许将本机网络直连锁定到虚拟网卡：%@。" = "Yerel doğrudan ağ sanal bir arayüze sabitlenemez: %@.";
 "本机网络 · %@ (%@) · DNS %@" = "Yerel Ağ · %@ (%@) · DNS %@";
@@ -999,7 +849,6 @@
 "本机 · %@ (%@)" = "Yerel · %@ (%@)";
 "本机 · %@（未连接）" = "Yerel · %@ (Bağlı Değil)";
 "锁定的本机物理网卡配置无效，请重新选择出网网卡。" = "Sabitlenen fiziksel ağ arayüzü yapılandırması geçersiz. Lütfen çıkış arayüzünü yeniden seçin.";
-"即使电脑开着 Clash 等代理软件或 VPN，这个窗口也直接走指定物理网卡，不影响其他软件。" = "Bu Mac'te Clash, başka bir proxy veya VPN çalışıyor olsa bile bu pencere diğer uygulamaları etkilemeden doğrudan seçilen fiziksel arayüz üzerinden çıkar.";
 "已锁定经 %@（%@）直连；若该网络断开，窗口会直接停止加载，绝不回退到其他网卡或代理软件。切网后重启本环境生效。" = "%@ (%@) üzerinden doğrudan çıkışa sabitlendi. Bu ağ kesilirse sayfaların yüklenmesi hemen durur; başka arayüze veya proxy uygulamasına geri dönülmez. Ağ değiştirdikten sonra bu ortamı yeniden başlatın.";
 "支持启动前实时 DNS 探活兜底并自动放行本机 localhost。若目标网络断开，窗口将严格停止加载，绝不回退到代理软件；切网后重启环境生效。" = "Başlatmadan önce aday DNS sunucularını yoklar ve localhost geri döngüsüne otomatik izin verir. Hedef ağ kesilirse yükleme kesin olarak durur ve proxy uygulamalarına geri dönülmez. Ağ değiştirdikten sonra ortamı yeniden başlatın.";
 "自动（当前主网：%@ · %@）" = "Otomatik (Birincil: %@ · %@)";
@@ -1029,17 +878,12 @@
 "当前找不到可用的物理网络接口" = "Kullanılabilir fiziksel ağ arayüzü bulunamadı";
 "启动时将严格拦截，绝不会偷偷切回主网或代理软件。请先连接目标网络后点击右侧刷新按钮。" = "Başlatma kesin olarak engellenir; birincil ağa veya proxy uygulamalarına geri dönülmez. Hedef ağa bağlanıp Yenile'ye tıklayın.";
 "请先连接 Wi-Fi 或有线网卡，再点击右侧刷新按钮重试。" = "Önce Wi-Fi veya Ethernet bağlantısı kurun, ardından Yenile'ye tıklayıp tekrar deneyin.";
-"检测到本机运行虚拟隧道（如 Clash TUN），网页 WebRTC 的 UDP 流量默认不走代理；建议关闭 WebRTC 防止出口分裂。" = "Etkin bir sanal tünel (ör. Clash TUN) algılandı. WebRTC UDP trafiği varsayılan olarak tarayıcı proxy'lerini atlar; bölünmüş çıkışı önlemek için WebRTC'yi kapatın.";
 "一键关闭 WebRTC" = "WebRTC'yi Kapat";
 "当前快照：所选网卡离线，点击启动将实时复检" = "Son anlık görüntü: seçili arayüz çevrimdışı (başlatmada yeniden denetlenecek)";
-"--local-interface 不能为空，请传入 auto、none、物理接口名（如 en0）、展示名或网络服务 ID" = "--local-interface boş olamaz; auto, none, fiziksel arayüz adı (ör. en0), görünen ad veya ağ servis kimliği girin";
 "找到多个接口名为「%@」的物理网络服务，请改用网络服务 ID 指定。" = "“%@” arayüzünü kullanan birden fazla fiziksel ağ servisi bulundu; bunun yerine ağ servis kimliğini belirtin.";
 "找到多个名为「%@」的物理网络服务，请改用接口名或服务 ID 指定：%@" = "“%@” adlı birden fazla fiziksel ağ servisi bulundu; bunun yerine arayüz adı veya servis kimliği belirtin: %@";
 "找不到匹配的物理网卡「%@」，当前系统未检测到可选物理网络服务。" = "“%@” ile eşleşen fiziksel arayüz bulunamadı; bu Mac'te seçilebilir fiziksel ağ servisi algılanmadı.";
 "找不到匹配的物理网卡「%@」，当前可选：%@" = "“%@” ile eşleşen fiziksel arayüz bulunamadı. Kullanılabilir olanlar: %@";
-"--local-interface 需要配合 --bypass-system-proxy 使用" = "--local-interface seçeneği --bypass-system-proxy ile birlikte kullanılmalıdır";
-"--bypass-system-proxy 与 --local-interface 不能和 --proxy 或 --sub/--node 同时使用" = "--bypass-system-proxy ve --local-interface, --proxy veya --sub/--node ile birlikte kullanılamaz";
-"--local-interface 不能和 --no-bypass-system-proxy 同时使用" = "--local-interface, --no-bypass-system-proxy ile birlikte kullanılamaz";
 "profile create/update 的 --local-interface 配合 --bypass-system-proxy 锁定出网物理网卡（支持服务 ID、BSD 接口名如 en0 或展示名如 Wi-Fi；传 auto 或 none 切回自动主网）。" = "profile create/update içindeki --local-interface, --bypass-system-proxy etkinleştirildiğinde fiziksel çıkış arayüzünü sabitler (servis kimliği, en0 gibi BSD arayüz adı veya Wi-Fi gibi görünen ad kabul eder; otomatik birincil seçime dönmek için auto veya none verin).";
 "在 Safari 中打开（Apple Pay）…" = "Safari'de Aç (Apple Pay)…";
 "在系统 Safari 中打开当前页面？" = "Bu sayfa sistem Safari'sinde açılsın mı?";
@@ -1082,7 +926,6 @@
 "有多个名为 %@ 的扩展，请改用 ID：\n%@" = "%@ adında birden çok genişletme var. Bunun yerine kimlik kullanın:\n%@";
 "内容拦截规则 %@：公网网页和扩展不能访问本机、局域网地址" = "İçerik engelleme kuralları %@: genel web siteleri ve genişletmeler bu Mac'e veya yerel ağa erişemez";
 "本地网络拦截规则没有加载" = "Yerel ağ engelleme kuralları yüklenmedi";
-"--allow-local-network 和 --no-allow-local-network 不能同时使用" = "--allow-local-network ve --no-allow-local-network birlikte kullanılamaz";
 "profile create/update 的 --allow-local-network 允许公网网页和扩展访问本机、局域网地址（默认拦截，防止端口扫描）；--no-allow-local-network 恢复拦截。" = "Genel web sitelerinin ve genişletmelerin bu Mac'e ve yerel ağ adreslerine erişmesine izin vermek için profile create/update komutunda --allow-local-network kullanın (bağlantı noktası taramasını önlemek için varsayılan olarak engellenir); --no-allow-local-network yeniden engeller.";
 "允许网站访问本地网络" = "Web Sitelerinin Yerel Ağa Erişmesine İzin Ver";
 "关闭时，网站和扩展不能请求本机和局域网地址，防止扫描端口、探测局域网设备；直接打开局域网地址不受影响。修改后重启环境生效。" = "Kapalıyken web siteleri ve genişletmeler bu Mac'e veya yerel ağ adreslerine istek gönderemez; bu, bağlantı noktası taramasını ve yerel ağ aygıtlarının yoklanmasını önler. Yerel bir adresi doğrudan açmak etkilenmez. Değişiklikler profil yeniden başlatıldığında uygulanır.";
@@ -1229,12 +1072,10 @@
 "请求访问网站：%@" = "İstenen web sitesi erişimi: %@";
 "指定网址" = "Belirtilen URL'ler";
 "请求匹配网站范围：%@" = "İstenen eşleşme kalıpları: %@";
-"--all 和 --profile 不能同时使用" = "--all ve --profile birlikte kullanılamaz";
-"--lines 必须是 1 到 2000 之间的整数" = "--lines 1 ile 2000 arasında bir tam sayı olmalıdır";
 "已热重载 %lld 个油猴脚本与扩展并刷新当前页面。" = "%lld kullanıcı betiği ve genişletme çalışırken yeniden yüklendi ve sayfa yenilendi.";
 "搜索环境、账号或备注" = "Profil, hesap veya not ara";
 "没有与「%@」匹配的环境" = "“%@” ile eşleşen profil yok";
-"可以搜索名称、备注、代理、节点、订阅和网址；中文也可以输入拼音或首字母。" = "Ad, not, proxy, düğüm, abonelik ve URL'lerde arama yapabilirsiniz. Çince metinler pinyin veya baş harfleriyle de bulunur.";
+"可以搜索名称、备注、代理、容器网络和网址；中文也可以输入拼音或首字母。" = "Ad, not, proxy, konteyner ağı ve URL'lerde arama yapabilirsiniz. Çince metinler pinyin veya baş harfleriyle de bulunur.";
 "已原地更新油猴脚本 %@（%@ → %@，%@）" = "%@ kullanıcı betiği yerinde güncellendi (%@ → %@, %@)";
 "已原地更新油猴脚本 %@ %@（%@）" = "%@ %@ kullanıcı betiği yerinde güncellendi (%@)";
 "此次原地更新影响 %lld 个已启用环境：%@" = "Bu yerinde güncelleme, etkin olduğu %lld profili etkiliyor: %@";
@@ -1247,3 +1088,13 @@
 "跟随出口 IP：每次启动查询网页实际使用的网络出口（例如系统级 VPN 或系统代理）的地区和时区，时区跟随时一并开启引擎层同步。自动语言优先匹配生效时区；查询失败时跟随系统。自定义语言优先。" = "Çıkış IP'sini İzle: her başlatmada sayfaların gerçekten kullandığı çıkışın (örneğin sistem genelindeki VPN veya sistem proxy'si) bölgesini ve saat dilimini sorgular; saat dilimi izlendiğinde motor katmanı eşzamanlamasını da açar. Otomatik dil önce geçerli saat dilimine göre eşleşir. Sorgu başarısız olursa sistem izlenir. Özel diller önceliklidir.";
 "语言和时区跟随出口 IP" = "Dil ve saat dilimi çıkış IP'sini izler";
 "（跟随出口 IP）" = " (çıkış IP'sini izler)";
+"请通过 MCP 启动此环境。" = "Bu profili MCP üzerinden başlatın.";
+"请重新选择出站方式。" = "Çıkış yolunu yeniden seçin.";
+"请选择容器网络。" = "Bir konteyner ağı seçin.";
+"代理由 MCP 控制器分配，请通过 MCP 启动此环境。" = "Proxy sunucusunu MCP denetleyicisi atar. Bu profili MCP üzerinden başlatın.";
+"使用本机系统网络设置。" = "Bu Mac’in ağ ayarlarını kullanın.";
+"临时容器随环境启停。代理不可用时停止加载。" = "Geçici konteyner profil açıkken çalışır. Proxy kullanılamazsa yükleme durur.";
+"请重新配置代理。" = "Proxy sunucusunu yeniden yapılandırın.";
+"容器网络" = "Konteyner ağı";
+"未找到可用的容器网络。" = "Kullanılabilir konteyner ağı bulunamadı.";
+"选择环境或代理" = "Bir profil veya proxy seçin";

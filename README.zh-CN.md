@@ -2,7 +2,7 @@
   <img src="docs/assets/logo.svg" width="108" height="108" alt="Safarier Icon" />
   <h1>Safarier</h1>
   <p><strong>专为 macOS 打造的原生 Safari 多环境指纹浏览器</strong></p>
-  <p>基于 Apple 真 Safari 内核与 Safari 无痕隐私护盾构建 — 支持多账号独立沙盒、34 款真实 Mac 机型模拟、语言时区自动跟随代理、内置全协议订阅引擎。</p>
+  <p>支持独立环境、Mac 机型模拟、字体隔离、三种网络出站和 MCP 浏览器会话。</p>
   <p>
     <a href="https://github.com/Cd1s/safarier/releases/latest"><img src="https://img.shields.io/badge/Release-v1.7.3-0A84FF?style=flat-square" alt="Release v1.7.3" /></a>
     <img src="https://img.shields.io/badge/macOS-14.0%2B-1d1d1f?style=flat-square&logo=apple" alt="macOS 14.0+" />
@@ -75,46 +75,19 @@ Cask 会自动选择 Apple Silicon 或 Intel 版本，后续用 `brew upgrade --
 | 核心能力 | 实际效果与优势 |
 |---|---|
 | **多环境隔离与一键复制** | 支持 **持久环境**（长期保持账号登录态）与 **临时无痕环境**（关窗即焚）。支持右键或按 **`⌘D`** 一键复制环境配置，秒开新沙盒。 |
-| **秒找账号** | 在管理器按 **`⌘F`**，或在任意浏览窗口按 **`⌥⌘K`**，输入名称、备注、代理、节点、订阅或网址的一部分即可。结果按相关度排序，输入 `3` 时「账号 3」排在「账号 13」前面；中文名支持全拼和首字母（`zfb` 找到支付宝）。按 `↩` 直接打开环境，已在运行就切到前台。 |
+| **秒找账号** | 在管理器按 **`⌘F`**，或在任意浏览窗口按 **`⌥⌘K`**，输入名称、备注、代理或网址的一部分即可。结果按相关度排序，输入 `3` 时「账号 3」排在「账号 13」前面；中文名支持全拼和首字母（`zfb` 找到支付宝）。按 `↩` 直接打开环境，已在运行就切到前台。 |
 | **启动页签列表** | 每个环境可配置多个网址、调整顺序，并逐项暂停自动打开；启动时在同一窗口按顺序打开已启用项，并将首个启用项作为主页。详见[启动页签说明](docs/startup-tabs.md)。 |
 | **按环境启用扩展** | 安装一次 Safari 兼容的网页扩展，按环境分别启用（需 macOS 15.4 及以上）。每个环境的扩展数据和身份相互独立，扩展后台请求使用该环境的代理、Cookie 和指纹设置。详见[网页扩展说明](docs/web-extensions.md)。 |
 | **34 款真实 Mac 机型模拟** | 内置 **MacBook Pro 16" & 14"**（Apple Silicon XDR）、**MacBook Air 15" & 13"**、**iMac 24" 4.5K**、**Mac Studio（搭配 5K Studio Display）**、**Mac mini（4K Retina）**、**Mac Pro（搭配 6K Pro Display XDR）** 真实预设，自动对齐视口比例、Retina 像素比、P3 广色域与 HDR 屏幕特性。 |
 | **语言与时区自动跟随代理** | 开启「**跟随代理**」后，启动时自动识别出口地区与时区；语言默认按生效时区匹配（如美国时区使用 en-US）。仅手动配置时区也会同步语言，自定义语言优先。直连环境可选「**跟随出口 IP**」，按这台 Mac 当前网络（如系统级 VPN、系统代理）的出口匹配。 |
 | **真机级系统字体隔离** | 默认开启：屏蔽第三方字体，并按生效语言过滤内置及下载的中日韩专用字体；英文环境隐藏宋体、冬青黑体、苹方及其本地化别名，保留常用字体和通用字符回退。修改语言、时区或字体设置后需重启环境。 |
-| **内置全协议代理引擎** | 无需额外开启代理软件。支持直接导入机场订阅链接，或直接粘贴单条/多条节点链接（全面支持 `VLESS` / `Reality`、`VMess`、`Trojan`、`Shadowsocks` / `SS2022`、`AnyTLS`、`SOCKS5`、`HTTP`）。 |
-| **两跳链式代理** | 在代理编辑页为 SOCKS5 / HTTP 出口添加前置：已保存代理、订阅节点或自定义 sing-box 出站 JSON。环境选择此代理后使用完整链路，连接测试显示最终出口 IP；任一跳失败都不会退回单跳或直连。 |
+| **出站方式** | 为每个环境选择本机网络、容器网络或独立的 SOCKS5 / HTTP CONNECT 代理。 |
 | **本地网络拦截** | 网站和扩展不能访问本机和局域网地址，无法扫描端口、探测局域网设备；直接打开局域网地址不受影响，也可以按环境允许访问。详见[本地网络拦截说明](docs/local-network.md)。 |
-| **断连阻断，零真实 IP 泄漏** | 设置了代理或节点的环境，网页请求与 DNS 解析都走该环境的独立代理通道；如果节点断开，页面立即停止加载，绝不静默退回本机网络。会绕过代理的 WebKit 功能（WebRTC、WebTransport、DNS 预解析、点击归因）默认关闭。每条通道都在 CI 中实测，见[哪些流量经过环境的代理](docs/proxy-leaks.md)和 [WebRTC 与代理](docs/webrtc.md)。 |
-| **直连绕过系统代理与指定物理网卡** | 在出站选择「直连」时可开启「**强制使用本机网络**」，支持自动跟随主物理网卡或锁定指定副网卡（如 Wi-Fi 手机热点），启动前自动完成候选 DNS 探活并放行本机 `localhost`，按需展示各网卡真实公网出口 IP，并在检测到 Clash TUN 时提示一键关闭 WebRTC；完全跳过系统代理与虚拟隧道且零影响宿主机其他软件，目标网卡断开时严格 Fail-Closed 阻断不回退。CLI 支持 `--bypass-system-proxy`、`--no-bypass-system-proxy` 与 `--local-interface`。 |
+| **代理失效保护** | 代理不可用时停止加载。有关系统边界，见[网络验证](docs/proxy-leaks.md)。 |
 
-支持 [Clash YAML 订阅及本地文件](docs/clash-upstream-proxies.md)中的 **HTTP / HTTPS、SOCKS5、Shadowsocks / SS2022、VMess、Trojan、AnyTLS、VLESS / Reality、Mieru 和 Hysteria2**（含端口跳跃）。这些节点均可直接绑定环境或用作前置；只导入节点，不应用 Clash 的 DNS、路由规则和监听配置。
+## 环境与网络
 
-添加和刷新订阅默认跟随系统网络设置；遇到 HTTP 403 时会自动直连重试一次。自动重试仅用于下载订阅。
-
-远程订阅中的 Hysteria2 链接无法直接导入时，Safarier 会自动向同一地址请求 Clash 格式；在补齐节点并保留已有可用节点及名称后，采用更完整的结果。
-
-订阅列表和节点选择器提供单个及批量 **HTTPS 延迟**测试，整批并发请求、逐个显示结果，单节点超时 8 秒，可随时取消。订阅页和节点选择器默认按延迟升序排列，点击「HTTPS 延迟」标题切换升序 / 降序；失败节点始终排在底部，未完成测速的节点排在成功节点之后。选择器的「测试当前列表」测试搜索匹配的全部节点；搜索为空时测试整个订阅。普通节点共用一个临时代理核心，Mieru 使用独立桥接。前置编辑页显示前置自身的延迟；保存后的代理详情「测试连接」显示完整链路的耗时和最终出口 IP。
-
----
-
-## 配置链式代理
-
-在左侧「代理」中新增或编辑最终出口，填写服务器和认证信息，然后在「前置连接」选择「已保存代理」「订阅节点」或「自定义」。已保存代理旁的「新增代理…」可以直接添加前置；自定义填写单个 sing-box 出站对象，不接受完整配置或手动 `detour`。
-
-连接顺序为 **本机 → 前置 → 当前出口代理 → 网站**。在环境的网络设置中选择该出口代理即可，多个环境共用此链路；修改后重启环境生效。「测试连接」测试完整链路，语言和时区跟随最终出口。首版覆盖 TCP 网页访问，仅支持两跳；不能选择自身或已配置前置的代理。被链路引用的代理和订阅不能删除，前置节点失效时阻止启动。
-
-CLI 也可配置前置（`EXIT_PROXY_ID`、`ENTRY_PROXY_ID`、`SUBSCRIPTION_ID` 替换为实际 ID）：
-
-```sh
-safarier proxy update EXIT_PROXY_ID --upstream-proxy ENTRY_PROXY_ID
-safarier proxy update EXIT_PROXY_ID --upstream-sub SUBSCRIPTION_ID --upstream-node "节点名"
-safarier proxy update EXIT_PROXY_ID --upstream-json-file /path/to/outbound.json
-safarier proxy update EXIT_PROXY_ID --upstream-proxy none
-```
-
-独立代理密码仍存入钥匙串；自定义 JSON 可能包含凭据，保存在权限为 `0600` 的代理配置文件中，分享前请移除认证信息。
-
-保存任何前置连接后，代理文件使用版本 2，旧版 Safarier 会拒绝读取，避免把链路误当单跳。需要回退旧版时，先在新版中移除所有代理的前置连接并保存。早期开发版已保存的链路需要在新版中重新保存一次，才能获得此保护。
+直接打开应用即可创建、编辑和启动普通环境。本机网络采用系统设置。独立代理在管理器中配置，密码保存到钥匙串。容器网络需要本机已有控制器的浏览器镜像和已部署的容器网络。浏览器启动时创建临时实例，关闭后回收。
 
 ---
 
@@ -145,42 +118,20 @@ Safarier 完整还原了你在 Mac 上最顺手的 Safari 操作习惯：
 
 ---
 
-## AI Agent 自动化接入（Built for AI Agents）
+## MCP 接入
 
-每个环境提供本地、仅当前用户可访问的 CLI 桥接：带元素引用与视口坐标的语义快照、适配受控表单的填充、OTP 逐字符输入、可见元素等待、原生坐标点击、截图和标签页管理。页面操作在隔离的客户端脚本世界执行，不向网页自身的 JavaScript 全局对象添加工具变量。
-
-打开管理器后，会自动将 **safarier-browser** Skill 同步到 `~/.claude/skills`、`~/.claude-ifrr/skills` 和 `~/.agents/skills`。在 Claude Code / Codex 中重新加载技能列表即可使用；也可点击管理器的 **AI Agent 接入** 按钮拷贝完整指南。Cursor、OpenCode 等客户端请按各自的 Skill 支持方式导入。
-
-```sh
-SF=/Applications/Safarier.app/Contents/MacOS/Safarier
-"$SF" agent spaces
-"$SF" agent open "测试环境" https://example.com --background
-"$SF" agent snapshot "测试环境"
-"$SF" agent fill "测试环境" e1 user@example.com
-"$SF" agent click "测试环境" e2
-"$SF" agent wait "测试环境" 'input[autocomplete="one-time-code"]'
-"$SF" agent type "测试环境" 'input[autocomplete="one-time-code"]' 123456
-"$SF" agent screenshot "测试环境" /tmp/page.png
-"$SF" agent focus "测试环境"
-```
-
-通过 `agent eval` 可用 `safarier.fill`、`safarier.type`、`safarier.waitFor` 和 `safarier.snapshot` 批量执行异步步骤；`agent skill` 输出完整用法。不同环境可并行操作。示例中的 `123456` 是测试数据，实际使用应填入本人或获授权的验证码。
-
-支持获授权的表单测试与辅助注册。遇到图形验证码、通行密钥确认等人工验证时，通过 `agent focus` 唤起窗口交给用户完成；不包含验证码破解功能。DOM 工具产生合成事件，原生坐标点击经 AppKit 分发，网站是否接受仍需检查页面结果。执行成功后应重新截图或读取快照确认。
+宿主或 Apple 容器上的 MCP 客户端可传入 `--safari ~/safari.json`。控制器为设备分配一个独立代理环境，代理设置只读，名称、机型和启动页可以编辑。详见[设计与部署](docs/networks-and-mcp.md)。
 
 ---
 
 ## 参与贡献与开发手册
 
-欢迎提交问题反馈、功能建议和 Pull Request，请使用仓库里的 Issue 表单和 PR 检查清单。改代码之前请先读 [开发手册](CONTRIBUTING.zh-CN.md)：核心红线（零 JS 注入、原生引擎桥接层先做运行时方法签名与能力核验并能安全降级、代理 Fail-Closed）、代码结构，以及怎么用 `swift test` 和 `safarier probe` 验证改动。
+欢迎提交问题反馈、功能建议和 Pull Request，请使用仓库里的 Issue 表单和 PR 检查清单。改代码之前请先读 [开发手册](CONTRIBUTING.zh-CN.md)：核心红线（零 JS 注入、原生引擎桥接层先做运行时方法签名与能力核验并能安全降级、代理 Fail-Closed）、代码结构，以及怎么用 `swift test` 和 Playwright 冒烟测试 验证改动。
 
 ---
 
 ## 开源声明与友链
 
-Safarier 基于 Swift 与 Apple 原生 WebKit 构建。应用内附带未修改的 [SagerNet/sing-box](https://github.com/SagerNet/sing-box)（GPL-3.0-or-later）Universal 辅助程序用于多协议节点路由，完整许可证位于应用包内 `Contents/Resources/ThirdParty/sing-box/`。
+Safarier 基于 Swift 和 Apple WebKit 构建。
 
 - 社区与友链：[LINUX DO](https://linux.do)
-
-
-Mieru 由官方未修改的辅助程序提供，随应用包含 Apple Silicon 和 Intel 版本；GPL 许可证和源码位置见 `Contents/Resources/ThirdParty/mieru/`。构建应用前运行 `scripts/build-mieru.sh` 准备并校验该程序。

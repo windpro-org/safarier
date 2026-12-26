@@ -1,0 +1,134 @@
+"""Opt-in local acceptance using the controller's Playwright SDK transport."""
+import asyncio
+import importlib
+import json
+import os
+from pathlib import Path
+import runpy
+import sys
+import tempfile
+import uuid
+
+from playwright.async_api import Error
+
+sys.path.insert(0, os.environ["MCP_SERVER_ROOT"])
+driver = importlib.import_module("mcp-controller.service.supervisors.safari_playwright")
+fixture = runpy.run_path(str(Path(__file__).with_name("smoke-test-package.py")))
+
+
+class NavigationSite(fixture["Site"]):
+    def do_GET(self):
+        if self.path not in ("/landing", "/policy"):
+            return super().do_GET()
+        page = b"<!doctype html><title>Navigation</title>"
+        if self.path == "/landing":
+            page += b"<script>history.replaceState({}, '', '/dashboard')</script>"
+        self.send_response(200)
+        if self.path == "/policy":
+            self.send_header("Content-Security-Policy", "script-src 'self'")
+        self.send_header("Content-Length", str(len(page)))
+        self.end_headers()
+        self.wfile.write(page)
+
+
+async def verify():
+    with tempfile.TemporaryDirectory() as root:
+        os.environ["SAFARIER_HOME"] = root
+        site = fixture["serve"](NavigationSite)
+        other = fixture["serve"](fixture["Site"])
+        proxy = fixture["serve"](fixture["Socks"])
+        config = dict(profile_id=str(uuid.uuid4()), profile_ref="sdk",
+                      proxy_port=proxy.server_address[1], device_model="macbook-air-13-m2")
+        try:
+            driver_session, context = await driver.launch(config, asyncio.Event())
+            try:
+                profile, = json.loads((Path(root) / "profiles.json").read_text())["records"]
+                assert profile["deviceModel"] == config["device_model"]
+                assert profile["managedPort"] == config["proxy_port"]
+                page = context.pages[0]
+                await page.wait_for_load_state("load", timeout=5000)
+                url = f'http://{fixture["SITE"]}:{site.server_address[1]}/'
+                response = await page.goto(url, timeout=10000)
+                assert response.ok and await page.title() == fixture["TITLE"]
+                assert fixture["SITE"] in fixture["proxied"]
+                arg = {"text": "hello", "values": [1, False, 2.3]}
+                assert await page.evaluate("arg => ({arg, ok:true})", arg) == dict(arg=arg, ok=True)
+                await page.evaluate("""() => {
+                    document.body.innerHTML = '<input id="field"><button>Save</button>';
+                    document.querySelector('button').onclick = () => document.title = document.querySelector('input').value;
+                }""")
+                await page.wait_for_selector("#field", timeout=4000)
+                await page.fill("#field", "Safari")
+                await page.click("button")
+                assert await page.title() == "Safari"
+                assert (await page.screenshot()).startswith(bytes.fromhex("89504e470d0a1a0a"))
+                assert await page.evaluate("document.title;") == "Safari"
+                assert await page.evaluate("const field = document.querySelector('input'); field.value;") == "Safari"
+                assert await page.evaluate("value => value + 1;", 41) == 42
+                await page.evaluate("history.pushState({}, '', '/pushed')")
+                await page.wait_for_url("**/pushed", timeout=2500)
+                await page.go_back(timeout=2500)
+                await page.wait_for_url(url, timeout=2500)
+                await page.go_forward(timeout=2500)
+                await page.wait_for_url("**/pushed", timeout=2500)
+                assert await page.goto(url + "pushed#section", timeout=2500) is None
+                await page.wait_for_url("**/pushed#section", timeout=2500)
+
+                async with context.expect_page(timeout=5000) as opened:
+                    await page.evaluate("""() => {
+                        const link = document.createElement('a');
+                        link.href = '/popup';
+                        link.target = '_blank';
+                        document.body.appendChild(link);
+                        link.click();
+                    }""")
+                popup = await opened.value
+                await popup.wait_for_load_state(timeout=5000)
+                assert popup.url == url + "popup" and await popup.title() == fixture["TITLE"]
+                await popup.close()
+                async with context.expect_page(timeout=5000) as window:
+                    assert await page.evaluate("() => { const w = window.open('/child', '_blank'); return w?.opener === window; }")
+                child = await window.value
+                await child.wait_for_load_state(timeout=5000)
+                assert child.url == url + "child" and await child.evaluate("window.opener !== null")
+                await child.close()
+                second = await context.new_page()
+                assert len(context.pages) == 2
+                await second.close()
+                assert len(context.pages) == 1
+
+                await page.goto(url + "pushed#section", timeout=2500)
+                assert page.url == url + "pushed#section"
+                await page.evaluate("history.pushState({modal: 1}, '', location.href)")
+                await page.go_back(timeout=2500)
+                assert await page.evaluate("history.state?.modal ?? 0") == 0
+                await page.go_forward(timeout=2500)
+                assert await page.evaluate("history.state.modal") == 1
+                await page.goto(url + "landing", timeout=5000)
+                assert page.url == url + "dashboard", page.url
+                await page.goto(url + "policy", timeout=5000)
+                assert await page.evaluate("document.title;") == "Navigation"
+                assert await page.evaluate("const name = document.title; name + ' test';") == "Navigation test"
+                assert await page.evaluate("async () => { await document.fonts.ready; return document.readyState; }") == "complete"
+
+                proxy.shutdown()
+                proxy.server_close()
+                # An existing, idle tunnel must not serve the outage request.
+                try:
+                    await page.goto(f'http://{fixture["SITE"]}:{other.server_address[1]}/down', timeout=10000)
+                except Error as error:
+                    assert "WebKit navigation failed" in str(error), error
+                else:
+                    raise AssertionError("navigation succeeded after proxy shutdown")
+                assert "/down" not in fixture["requests"]
+            finally:
+                await driver_session.__aexit__()
+        finally:
+            for server in (site, other, proxy):
+                server.shutdown()
+                server.server_close()
+    print("Playwright and SOCKS5 checks passed")
+
+
+if __name__ == "__main__":
+    asyncio.run(asyncio.wait_for(verify(), 60))

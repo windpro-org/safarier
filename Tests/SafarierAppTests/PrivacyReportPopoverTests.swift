@@ -66,17 +66,16 @@ final class PrivacyReportPopoverTests: XCTestCase {
         }
     }
 
-    func testLocalDirectOutboundShowsActiveFailClosedProtection() {
-        let pin = LocalNetworkInterfacePin(serviceID: "svc-wifi", displayName: "Wi-Fi", interfaceName: "en0")
-        let profile = Profile(name: "本地业务", mode: .persistent, bypassSystemProxy: true, localNetworkInterface: pin)
+    func testContainerOutboundShowsActiveFailClosedProtection() {
+        let profile = Profile(name: "本地业务", mode: .persistent, containerNetwork: "test")
         let items = PrivacyReportPopover.protectionItems(
             profile: profile,
             report: PrivacyCapabilityReport(),
-            outboundDescription: "本机网络 · Wi-Fi (en0) · DNS 172.20.10.1"
+            outboundDescription: "test"
         )
         let proxyItem = items.first { $0.title == "出站代理通道" }
         XCTAssertNotNil(proxyItem)
-        XCTAssertEqual(proxyItem?.detail, "本机网络 · Wi-Fi (en0) · DNS 172.20.10.1 · Fail-Closed 零泄漏保护已启用")
+        XCTAssertEqual(proxyItem?.detail, "test · Fail-Closed 零泄漏保护已启用")
     }
 
     private func collectTexts(in view: NSView) -> [String] {

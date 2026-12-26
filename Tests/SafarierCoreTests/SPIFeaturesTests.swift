@@ -46,8 +46,7 @@ final class SPIFeaturesTests: XCTestCase {
         XCTAssertEqual(try SPIFeatures(parsing: "default"), .defaultFeatures)
         XCTAssertEqual(Profile(name: "p", mode: .ephemeral).spi, .defaultFeatures)
         XCTAssertEqual(Profile(name: "proxied", mode: .ephemeral, proxyID: UUID()).spi, .defaultProxiedFeatures)
-        XCTAssertEqual(Profile(name: "sub", mode: .persistent, subscriptionID: UUID(), nodeName: "n").spi, .defaultProxiedFeatures)
-        XCTAssertEqual(Profile(name: "custom", mode: .persistent, customOutboundJSON: #"{"type":"socks"}"#).spi, .defaultProxiedFeatures)
+        XCTAssertEqual(Profile(name: "net", mode: .persistent, containerNetwork: "net").spi, .defaultProxiedFeatures)
         XCTAssertEqual(Profile(name: "explicit", mode: .ephemeral, proxyID: UUID(), spi: .defaultFeatures).spi, .defaultFeatures)
     }
 

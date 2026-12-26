@@ -28,30 +28,25 @@ final class QuickSwitcherTests: XCTestCase {
 
     // MARK: - What is searched
 
-    func testSearchCoversExitsUpstreamsAndAddresses() throws {
-        let node = SubscriptionNode(name: "Tokyo 01", type: .socks, server: "node.example", serverPort: 1080)
-        let subscription = Subscription(name: "Airport", url: URL(string: "https://sub.example/x")!, nodes: [node])
-        try workspace.subscriptions.insert(subscription)
-        let entry = ProxySettings(name: "Entry hop", kind: .socks5, host: "10.0.0.1", port: 1080)
-        try workspace.proxies.insert(entry)
-        let exit = ProxySettings(name: "Final exit", kind: .socks5, host: "exit.example", port: 1080, username: "secretuser", upstream: .proxy(entry.id))
+    func testSearchCoversNetworksAndAddresses() throws {
+        let exit = ProxySettings(name: "Final exit", kind: .socks5, host: "exit.example", port: 1080, username: "secretuser")
         try workspace.proxies.insert(exit)
 
         let proxied = Profile(name: "A", mode: .persistent, proxyID: exit.id)
         let bound = Profile(name: "B", mode: .persistent, startURL: URL(string: "https://seller.example/login")!,
-                            subscriptionID: subscription.id, nodeName: "Tokyo 01")
+                            containerNetwork: "Tokyo-airport-01")
         try workspace.profiles.insert(proxied)
         try workspace.profiles.insert(bound)
         let model = ManagerModel(workspace: workspace)
 
-        for query in ["final", "exit.example", "entry hop"] {
+        for query in ["final", "exit.example"] {
             XCTAssertEqual(model.profiles(matching: query).map(\.id), [proxied.id], query)
         }
         for query in ["tokyo", "airport", "seller.example", "airport 01"] {
             XCTAssertEqual(model.profiles(matching: query).map(\.id), [bound.id], query)
         }
         XCTAssertEqual(model.profiles(matching: "secretuser").count, 0, "user names of proxies are not shown in results")
-        XCTAssertEqual(model.searchProfiles("tokyo").first?.match.otherMatches.map(\.field), [.node])
+        XCTAssertEqual(model.searchProfiles("tokyo").first?.match.otherMatches.map(\.field), [.proxy])
     }
 
     func testIndexIsRebuiltOnlyWhenDataChanges() throws {

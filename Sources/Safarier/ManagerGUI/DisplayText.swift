@@ -29,62 +29,10 @@ enum DisplayText {
 
     static func proxyName(_ binding: ProxyBinding) -> String {
         switch binding {
-        case .custom: return L10n.text("自定义 sing-box")
-        case .direct: return L10n.text("直连")
-        case .localDirect(let state):
-            switch state {
-            case .automatic:
-                return L10n.text("本机网络")
-            case .pinned(let displayName, let interfaceName, _, let isOnline):
-                if isOnline {
-                    return displayName == interfaceName
-                        ? L10n.text("本机 · %@", interfaceName)
-                        : L10n.text("本机 · %@ (%@)", displayName, interfaceName)
-                }
-                return L10n.text("本机 · %@（未连接）", displayName)
-            }
+        case .direct: return L10n.text("本机网络")
+        case .container(let network): return network
         case .proxy(let proxy): return proxy.name
         case .missing: return L10n.text("代理缺失")
-        case .node(_, let node): return node.name
-        case .missingNode: return L10n.text("节点缺失")
-        }
-    }
-
-    /// 本机物理网卡类型对应的 SF Symbol，供侧边栏与详情页共享。
-    static func interfaceSymbol(for kind: LocalNetworkInterfaceKind, isOnline: Bool = true) -> String {
-        switch kind {
-        case .wifi: return isOnline ? "wifi" : "wifi.slash"
-        case .ethernet: return isOnline ? "cable.connector" : "network.slash"
-        case .usb: return isOnline ? "iphone" : "exclamationmark.triangle"
-        case .other: return isOnline ? "network" : "network.slash"
-        }
-    }
-
-    static func nodeType(_ type: SubscriptionNodeType) -> String {
-        switch type {
-        case .vless: return "VLESS"
-        case .vmess: return "VMess"
-        case .trojan: return "Trojan"
-        case .shadowsocks: return "SS"
-        case .socks: return "SOCKS"
-        case .http: return "HTTP(S)"
-        case .anytls: return "AnyTLS"
-        case .hysteria2: return "Hysteria2"
-        case .mieru: return "Mieru"
-        }
-    }
-
-    static func nodeColor(_ type: SubscriptionNodeType) -> Color {
-        switch type {
-        case .vless: return .purple
-        case .vmess: return .blue
-        case .trojan: return .red
-        case .shadowsocks: return .teal
-        case .socks: return .green
-        case .http: return .indigo
-        case .anytls: return .orange
-        case .hysteria2: return .cyan
-        case .mieru: return .mint
         }
     }
 
@@ -204,19 +152,6 @@ enum DisplayText {
             .appendingPathComponent("Library/WebKit/\(owner)/WebsiteDataStore/\(profileID.uuidString)", isDirectory: true)
     }
 
-    /// 「导入 12 个节点；跳过 3 个暂不支持的节点（hysteria2 ×2、tuic ×1）。」
-    static func importSummary(_ result: SubscriptionParseResult) -> String {
-        guard result.skippedCount > 0 else {
-            return L10n.text("导入 %lld 个节点。", result.nodes.count)
-        }
-        let detail = result.skippedSchemes
-            .sorted { $0.key < $1.key }
-            .map { "\($0.key) ×\($0.value)" }
-            .joined(separator: L10n.text("、"))
-        return L10n.text("导入 %lld 个节点；跳过 %lld 个暂不支持的节点（%@）。",
-                         result.nodes.count, result.skippedCount, detail)
-    }
-
     /// What is wrong with a line of a proxy list. `ProxyParseFailure` carries no text from the line, so no password can show up here.
     static func proxyParseFailure(_ failure: ProxyParseFailure) -> String {
         switch failure {
@@ -237,7 +172,7 @@ enum DisplayText {
         }
     }
 
-    /// 错误说明。订阅解析错误里可能带着整行链接（含密码），统一经 `sanitizeDiagnosticText` 脱敏后再返回。
+    /// 错误说明。代理解析错误里可能带着整行链接（含密码），统一经 `sanitizeDiagnosticText` 脱敏后再返回。
     static func describe(_ error: Error) -> String {
         sanitizeDiagnosticText(rawDescribe(error))
     }
@@ -712,10 +647,8 @@ enum DisplayText {
             case .unknownTimeZone(let identifier): return L10n.text("未知时区：%@。", identifier)
             case .unsupportedStartURLScheme(let scheme): return L10n.text("起始网址只能是 http 或 https，现在是「%@」。", scheme)
             case .invalidStartupTab(let index): return L10n.text("第 %lld 个启动页签无效，请检查网址及标识。", index)
-            case .conflictingOutbound: return L10n.text("独立代理、订阅节点和自定义代理只能选一个。")
-            case .missingNodeName: return L10n.text("请选择订阅里的节点。")
+            case .conflictingOutbound: return L10n.text("请选择一种有效的出站方式。")
             case .unknownDeviceModel(let id): return L10n.text("未知机型：%@。", id)
-            case .invalidLocalNetworkInterface: return L10n.text("锁定的本机物理网卡配置无效，请重新选择出网网卡。")
             }
         case let error as ProxyValidationError:
             switch error {
@@ -723,47 +656,9 @@ enum DisplayText {
             case .invalidHost(let host): return L10n.text("代理服务器地址无效：%@。", sanitizeDiagnosticText(host))
             case .invalidPort(let port): return L10n.text("代理端口无效：%lld（必须在 1–65535 之间）。", port)
             }
-        case let error as LocalNetworkDirectError:
-            return error.description
-        case let error as SubscriptionValidationError:
-            switch error {
-            case .emptyName: return L10n.text("订阅名称不能为空。")
-            case .nameTooLong(let count): return L10n.text("订阅名称太长（%lld 个字符，最多 128）。", count)
-            case .unsupportedURLScheme(let scheme): return L10n.text("订阅链接只能是 http、https 或 file，现在是「%@」。", scheme)
-            case .invalidURL: return L10n.text("订阅链接缺少主机名。")
-            }
-        case let error as SubscriptionNodeValidationError:
-            if case .unsupportedCipher(let method) = error {
-                return L10n.text("订阅里有节点使用了 sing-box 不支持的 Shadowsocks 加密方式「%@」。", method)
-            }
-            return L10n.text("订阅里有不完整的节点：%@。", String(describing: error))
-        case let error as SubscriptionParseError:
-            switch error {
-            case .invalidLine(let line):
-                // A line without scheme may be a Base64 credential, so nothing of it can be shown.
-                let prefix = line.range(of: "://").map { line[..<$0.lowerBound] } ?? ""
-                let isScheme = prefix.count <= 16 && prefix.range(of: #"^[A-Za-z][A-Za-z0-9+.-]*$"#, options: .regularExpression) != nil
-                let scheme = isScheme ? String(prefix) : "?"
-                return L10n.text("订阅里有一行无法解析（%@://…）。", scheme)
-            case .invalidBase64: return L10n.text("订阅内容既不是 UTF-8 文本，也不是合法的 Base64。")
-            case .invalidClash: return L10n.text("Clash 订阅格式错误，或节点参数不完整、不受支持。")
-            case .invalidJSON: return L10n.text("VMess 节点的 JSON 无法解析。")
-            case .unsupportedScheme(let scheme): return L10n.text("不支持的节点协议：%@。", scheme)
-            }
-        case let error as SubscriptionFetchError:
-            switch error {
-            case .invalidHTTPStatus(let code): return L10n.text("订阅服务器返回 HTTP %lld。", code)
-            }
-        case let error as InlineSubscriptionError:
-            switch error {
-            case .noNodes: return L10n.text("没有找到节点链接。")
-            case .unrecognized: return L10n.text("既不是订阅网址（https://…），也不是节点链接（ss:// vless:// 等）或 Base64 订阅内容。")
-            }
         case let error as WorkspaceError:
             switch error {
             case .alreadyRunning: return L10n.text("这个环境已经在运行。")
-            case .subscriptionNotFound: return L10n.text("绑定的订阅已经不存在。")
-            case .nodeNotFound(let subscription, let node): return L10n.text("订阅「%@」里没有节点「%@」。", subscription, node)
             case .extensionSourceNotFound(let path): return L10n.text("扩展来源不存在：%@。", path)
             case .invalidExtensionManifest: return L10n.text("扩展的 manifest.json 无效或缺失。")
             case .unsupportedExtensionManifestVersion(let version): return L10n.text("不支持的扩展 manifest 版本：%@。", String(describing: version))
@@ -773,8 +668,6 @@ enum DisplayText {
             case .extensionNameAmbiguous(let name, let versions):
                 return L10n.text("有多个名为 %@ 的扩展，请改用 ID：\n%@", name, versions.joined(separator: "\n"))
             }
-        case let error as SingboxProcessError:
-            return error.description
         case CredentialStoreError.keychain(let status):
             let reason = SecCopyErrorMessageString(status, nil).map { $0 as String } ?? "OSStatus \(status)"
             return L10n.text("钥匙串访问失败：%@", reason)
@@ -789,7 +682,7 @@ enum DisplayText {
     }
 }
 
-/// 启用扩展前给用户确认的权限说明（命令行、浏览器菜单和管理器共用）。
+/// 启用扩展前给用户确认的权限说明（浏览器菜单和管理器共用）。
 enum ExtensionConsentText {
     static func lines(_ summary: ExtensionPermissionSummary, ephemeral: Bool) -> [String] {
         var lines: [String] = []

@@ -34,7 +34,6 @@ final class ExtensionStartupTests: XCTestCase {
             .make(profile: profile, proxy: nil, processLanguages: [])
         let session = BrowserSession(profile: profile, output: output, outboundDescription: "直连", diagnostics: SPIDiagnostics(), workspace: workspace)
         defer {
-            session.stopAgentBridge()
             for controller in session.openControllers { controller.window.close() }
         }
         session.start(urls: [], background: true)

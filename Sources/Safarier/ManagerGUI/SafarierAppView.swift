@@ -1,7 +1,6 @@
 import SwiftUI
 import SafarierCore
 
-/// 管理窗口：左边环境、代理和订阅列表，右边详情。
 struct SafarierAppView: View {
     @ObservedObject var model: ManagerModel
     @State private var columnVisibility = NavigationSplitViewVisibility.automatic
@@ -25,8 +24,6 @@ struct SafarierAppView: View {
         .sheet(item: $model.sheet) { sheet in
             switch sheet {
             case .newProfile: ProfileEditorView(model: model, original: nil)
-            case .newSubscription: SubscriptionEditorView(model: model)
-            case .renameSubscription(let subscription): SubscriptionRenameView(model: model, subscription: subscription)
             case .newProxy: ProxyEditorView(model: model, original: nil)
             case .editProxy(let proxy): ProxyEditorView(model: model, original: proxy)
             case .importCookies(let profile): CookieImportView(model: model, profile: profile)
@@ -47,12 +44,6 @@ struct SafarierAppView: View {
             message: { Text($0.detail) }
         )
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button { ManagerGUI.showAgentSetup() } label: {
-                    Label("AI Agent 接入", systemImage: "sparkles")
-                }
-                .help("同步 Skill 并查看 AI Agent 接入指南")
-            }
             ToolbarItem(placement: .primaryAction) {
                 Button { AboutAndUpdateController.openGitHub() } label: {
                     Label("查看 GitHub 项目", systemImage: "chevron.left.forwardslash.chevron.right")
@@ -101,12 +92,6 @@ struct SafarierAppView: View {
             } else {
                 placeholder
             }
-        case .subscription(let id):
-            if let subscription = model.subscription(id) {
-                SubscriptionDetailView(model: model, subscription: subscription)
-            } else {
-                placeholder
-            }
         case nil:
             placeholder
         }
@@ -125,7 +110,7 @@ struct SafarierAppView: View {
                     .controlSize(.large)
             }
         } else {
-            ContentUnavailableView("选择环境、代理或订阅", systemImage: "sidebar.left", description: Text("在左侧列表里选择要查看的项目。"))
+            ContentUnavailableView("选择环境或代理", systemImage: "sidebar.left")
         }
     }
 
@@ -135,7 +120,6 @@ struct SafarierAppView: View {
         switch model.confirmation {
         case .deleteProfile(let profile): return L10n.text("删除环境「%@」？", profile.name)
         case .purgeProfile(let profile): return L10n.text("清理「%@」的沙盒数据？", profile.name)
-        case .deleteSubscription(let subscription): return L10n.text("删除订阅「%@」？", subscription.name)
         case .deleteProxy(let proxy): return L10n.text("删除代理「%@」？", proxy.name)
         case .removeExtension(let record): return L10n.text("删除扩展「%@」？", record.name)
         case nil: return ""
@@ -154,8 +138,6 @@ struct SafarierAppView: View {
             }
         case .purgeProfile(let profile):
             Button("清理", role: .destructive) { model.purgeData(profile) }
-        case .deleteSubscription(let subscription):
-            Button("删除", role: .destructive) { model.delete(subscription) }
         case .deleteProxy(let proxy):
             Button("删除", role: .destructive) {
                 do { try model.deleteProxy(proxy) }
@@ -175,8 +157,6 @@ struct SafarierAppView: View {
                 : "临时环境没有保存在磁盘上的网站数据。"))
         case .purgeProfile:
             return Text("会删除这个环境的 Cookie、登录状态、本地存储和缓存，环境配置保留。此操作不能撤销。")
-        case .deleteSubscription:
-            return Text("只删除本地保存的订阅链接和节点缓存。")
         case .deleteProxy:
             return Text("删除代理配置及钥匙串中的密码。被环境或其他代理引用的代理不能删除。")
         case .removeExtension:
@@ -347,11 +327,6 @@ struct ManagerSidebar: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                     }
-                    Button { model.sheet = .newSubscription } label: {
-                        Label("添加订阅", systemImage: "plus")
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                    }
                     Spacer(minLength: 0)
                 }
                 .buttonStyle(.borderless)
@@ -370,7 +345,7 @@ struct ManagerSidebar: View {
                     .contextMenu {
                         Button("编辑代理…") { model.sheet = .editProxy(proxy) }
                         Button("删除代理…", role: .destructive) { model.confirmation = .deleteProxy(proxy) }
-                            .disabled(!model.profiles(using: proxy).isEmpty || !model.proxies(using: proxy).isEmpty)
+                            .disabled(!model.profiles(using: proxy).isEmpty)
                     }
             }
             if model.proxies.isEmpty { Text("还没有代理").foregroundStyle(.tertiary) }
@@ -380,21 +355,6 @@ struct ManagerSidebar: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-        }
-        Section("订阅") {
-            ForEach(model.subscriptions) { subscription in
-                SubscriptionRow(subscription: subscription, refreshing: model.refreshing.contains(subscription.id))
-                    .tag(ManagerModel.Selection.subscription(subscription.id))
-                    .contextMenu {
-                        Button("刷新订阅") { model.refresh(subscription) }
-                        Button("重命名订阅…") { model.sheet = .renameSubscription(subscription) }
-                        Divider()
-                        Button("删除订阅…", role: .destructive) { model.confirmation = .deleteSubscription(subscription) }
-                    }
-            }
-            if model.subscriptions.isEmpty {
-                Text("还没有订阅").foregroundStyle(.tertiary)
-            }
         }
     }
 
@@ -455,53 +415,17 @@ struct ProfileRow: View {
     }
 
     private var proxyForegroundStyle: Color {
-        switch proxy {
-        case .localDirect(.automatic(let isAvailable)):
-            return isAvailable ? .secondary : .red
-        case .localDirect(.pinned(_, _, _, let isOnline)):
-            return isOnline ? .secondary : .red
-        default:
-            return .secondary
-        }
+        if case .missing = proxy { return .red }
+        return .secondary
     }
 
     private var proxySymbol: String {
         switch proxy {
         case .direct: return "arrow.up.right"
-        case .localDirect(.automatic(let isAvailable)):
-            return isAvailable ? "laptopcomputer" : "exclamationmark.triangle"
-        case .localDirect(.pinned(_, _, let kind, let isOnline)):
-            return DisplayText.interfaceSymbol(for: kind, isOnline: isOnline)
-        case .proxy, .custom: return "network"
-        case .node: return "antenna.radiowaves.left.and.right"
-        case .missing, .missingNode: return "exclamationmark.triangle"
+        case .proxy: return "network"
+        case .container: return "shippingbox"
+        case .missing: return "exclamationmark.triangle"
         }
-    }
-}
-
-struct SubscriptionRow: View {
-    let subscription: Subscription
-    let refreshing: Bool
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "antenna.radiowaves.left.and.right")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 30, height: 30)
-                .background(RoundedRectangle(cornerRadius: 7).fill(Color.indigo.gradient))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(subscription.name).fontWeight(.medium).lineLimit(1)
-                Text(L10n.text("%lld 个节点", subscription.nodes.count))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 0)
-            if refreshing {
-                ProgressView().controlSize(.small)
-            }
-        }
-        .padding(.vertical, 3)
     }
 }
 
@@ -554,19 +478,6 @@ struct RunStateDot: View {
     }
 }
 
-struct ProtocolBadge: View {
-    let type: SubscriptionNodeType
-
-    var body: some View {
-        let color = DisplayText.nodeColor(type)
-        Text(DisplayText.nodeType(type))
-            .font(.caption.weight(.semibold))
-            .padding(.horizontal, 6)
-            .padding(.vertical, 1)
-            .foregroundStyle(color)
-            .background(Capsule().fill(color.opacity(0.15)))
-    }
-}
 
 struct CompactLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {

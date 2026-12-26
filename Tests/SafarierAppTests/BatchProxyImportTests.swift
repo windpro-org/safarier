@@ -105,7 +105,7 @@ final class BatchProxyImportTests: XCTestCase {
         credentials.onWrite = {
             guard !didInsert else { return }
             didInsert = true
-            try other.insertProxy(ProxySettings(name: "new", kind: .socks5, host: "192.0.2.2", port: 1080))
+            try other.proxies.insert(ProxySettings(name: "new", kind: .socks5, host: "192.0.2.2", port: 1080))
         }
         let result = model.importProxiesBatch([item("192.0.2.1", "a", "one"), item("192.0.2.2")])
         XCTAssertEqual(try workspace.proxies.all().map(\.name), ["new", "New (2)"])
@@ -124,7 +124,7 @@ final class BatchProxyImportTests: XCTestCase {
             store.onWrite = {
                 store.onWrite = nil
                 try store.setPassword("hunter2", forKey: saved.credentialKey)
-                try other.insertProxy(saved)
+                try other.proxies.insert(saved)
                 store.failsRemoving = failsRemoving
             }
             let result = model.importProxiesBatch([item("192.0.2.1", "a", "hunter2"), item("192.0.2.1", "a", "different")])

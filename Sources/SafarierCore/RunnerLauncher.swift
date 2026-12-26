@@ -6,7 +6,7 @@ public protocol ProcessSpawning: Sendable {
     func spawn(executableURL: URL, arguments: [String], environment: [String: String], logURL: URL?) throws -> Int32
 }
 
-/// 子进程退出信息。图形管理器靠它发现 Runner 启动失败，命令行不关心。
+/// 子进程退出信息。图形管理器靠它发现 Runner 启动失败，异常时报告原因。
 public struct ProcessExit: Equatable, Sendable {
     public var pid: Int32
     /// 正常退出时是退出码，被信号结束时是信号编号。
@@ -91,7 +91,9 @@ public struct RunnerLauncher: Sendable {
         try spawner.spawn(
             executableURL: executableURL,
             arguments: spec.arguments(),
-            environment: spec.environment(inheriting: baseEnvironment),
+            environment: spec.environment(inheriting: baseEnvironment).merging([
+                "SAFARIER_RUNNER": try JSONEncoder().encode(spec).base64EncodedString()
+            ]) { _, new in new },
             logURL: logDirectory?.appendingPathComponent("\(spec.profileID.uuidString).log")
         )
     }
