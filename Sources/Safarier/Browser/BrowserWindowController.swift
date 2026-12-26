@@ -229,6 +229,7 @@ final class BrowserWindowController: NSObject, NSWindowDelegate, NSToolbarDelega
             webView.observe(\.url, options: [.new]) { [weak self] _, _ in MainActor.assumeIsolated {
                 guard let self else { return }
                 self.updateState()
+                self.session.playwright?.urlChanged(self)
                 self.session.notifyExtensionTabChanged(url: true, for: self)
             } },
             webView.observe(\.title, options: [.new]) { [weak self] _, _ in MainActor.assumeIsolated {
@@ -1716,6 +1717,7 @@ final class BrowserWindowController: NSObject, NSWindowDelegate, NSToolbarDelega
             stoppedLoad = nil
             loadStateChanged()
         }
+        session.playwright?.started(self, navigation: navigation)
         managedResponse = nil
         navigationDiagnostics.lastMainFrameStatusCode = nil
         navigationDiagnostics.redirectCount = 0
@@ -1734,7 +1736,7 @@ final class BrowserWindowController: NSObject, NSWindowDelegate, NSToolbarDelega
         if let failedURL, webView.url != failedURL { self.failedURL = nil }
         stoppedLoad = nil
         committedURL = webView.url
-        session.playwright?.navigated(self)
+        session.playwright?.committed(self)
         session.playwright?.complete(navigation, committed: true)
         committedScriptGeneration = session.userScriptReloadGeneration
         // WebKit reports the commit before any script of the new page runs, so this only ends the old page's requests.
@@ -1765,6 +1767,7 @@ final class BrowserWindowController: NSObject, NSWindowDelegate, NSToolbarDelega
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        session.playwright?.terminated(self)
         FileHandle.standardError.write(Data("[webcontent] 网页进程退出，重新载入\n".utf8))
         session.userScriptRuntime?.cancelRequests(in: webView)
         reload(fromOrigin: false, initiator: .browser)

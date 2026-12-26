@@ -14,12 +14,18 @@ final class PlaywrightDriver {
     private let output: FileHandle
     private let writes = DispatchQueue(label: "sh.safarier.playwright.output")
     private var pages: [String: BrowserWindowController] = [:]
+    private var reportedURLs: [String: String] = [:]
     private var initialized = false
 
     private final class Visit {
+        let page: ObjectIdentifier
+        var provisional = false
         let commitOnly: Bool
         var result: Result<Void, Failure>?
-        init(commitOnly: Bool) { self.commitOnly = commitOnly }
+        init(_ controller: BrowserWindowController, commitOnly: Bool) {
+            self.page = ObjectIdentifier(controller)
+            self.commitOnly = commitOnly
+        }
     }
     private var visits: [WKNavigation: Visit] = [:]
 
@@ -102,11 +108,16 @@ final class PlaywrightDriver {
         guard initialized, pageID(controller) == nil else { return }
         let id = UUID().uuidString
         pages[id] = controller
-        if controller.webView.url == nil, !controller.webView.isLoading {
+        // WebKit owns popup loads, including the opener and its initial navigation.
+        let pending = controller.managedNavigation != nil || controller.deferredURL != nil ||
+            (controller.isPopup && controller.webView.url == nil)
+        if !pending, !controller.isPopup, controller.webView.url == nil, !controller.webView.isLoading {
             controller.webView.loadHTMLString("<!doctype html><title></title><body></body>", baseURL: nil)
         }
-        let states = controller.webView.isLoading ? [] : ["commit", "domcontentloaded", "load"]
-        create("Frame", "frame@" + id, ["name": "", "url": controller.webView.url?.absoluteString ?? "about:blank",
+        let states = pending || controller.webView.isLoading ? [] : ["commit", "domcontentloaded", "load"]
+        let url = controller.webView.url?.absoluteString ?? "about:blank"
+        reportedURLs[id] = url
+        create("Frame", "frame@" + id, ["name": "", "url": url,
                                        "loadStates": states], parent: "context")
         create("Page", "page@" + id, ["mainFrame": ref("frame@" + id)], parent: "context")
         event("context", "page", ["page": ref("page@" + id)])
@@ -115,14 +126,41 @@ final class PlaywrightDriver {
     func closed(_ controller: BrowserWindowController) {
         guard let id = pageID(controller) else { return }
         pages[id] = nil
+        reportedURLs[id] = nil
         event("page@" + id, "close")
         event("page@" + id, "__dispose__")
         event("frame@" + id, "__dispose__")
     }
 
-    func navigated(_ controller: BrowserWindowController) {
+    func started(_ controller: BrowserWindowController, navigation: WKNavigation?) {
+        if let navigation { visits[navigation]?.provisional = true }
         guard let id = pageID(controller) else { return }
-        event("frame@" + id, "navigated", ["url": controller.webView.url?.absoluteString ?? "about:blank", "name": ""])
+        for state in ["commit", "domcontentloaded", "load"] { event("frame@" + id, "loadstate", ["remove": state]) }
+    }
+
+    func urlChanged(_ controller: BrowserWindowController) {
+        // pushState and fragment changes update the URL without a document commit.
+        if !controller.webView.isLoading { reportURL(controller) }
+    }
+
+    private func reportURL(_ controller: BrowserWindowController, force: Bool = false) {
+        guard let id = pageID(controller), let url = controller.webView.url?.absoluteString,
+              force || reportedURLs[id] != url else { return }
+        reportedURLs[id] = url
+        event("frame@" + id, "navigated", ["url": url, "name": ""])
+    }
+
+    func committed(_ controller: BrowserWindowController) {
+        guard let id = pageID(controller) else { return }
+        reportURL(controller, force: true)
+        event("frame@" + id, "loadstate", ["add": "commit"])
+    }
+
+    func terminated(_ controller: BrowserWindowController) {
+        for visit in visits.values where visit.page == ObjectIdentifier(controller) && visit.result == nil {
+            visit.result = .failure(Failure("Web content process terminated"))
+        }
+        if let id = pageID(controller) { event("page@" + id, "crash") }
     }
 
     func loaded(_ controller: BrowserWindowController) {
@@ -185,6 +223,7 @@ final class PlaywrightDriver {
 
     private func navigate(_ tab: BrowserWindowController, _ method: String, _ p: Message, _ deadline: Date) async throws -> Message {
         let view = tab.webView
+        let previousURL = view.url
         let navigation: WKNavigation?
         let waitUntil = p["waitUntil"] as? String ?? "load"
         guard waitUntil != "networkidle" else { throw Failure("Safarier does not expose networkidle") }
@@ -200,11 +239,15 @@ final class PlaywrightDriver {
         guard let navigation else { return [:] }
         // isLoading may still be false before WebKit starts a provisional load.
         // A subsequent internal error page must never complete the original visit.
-        let visit = Visit(commitOnly: waitUntil == "commit")
+        let visit = Visit(tab, commitOnly: waitUntil == "commit")
         visits[navigation] = visit
         defer { visits[navigation] = nil }
         while visit.result == nil {
             guard pageID(tab) != nil else { throw Failure("Page closed") }
+            if !visit.provisional, !view.isLoading, view.url != previousURL, view.url != nil {
+                reportURL(tab)
+                return [:]
+            }
             if Date() > deadline { view.stopLoading(); throw Failure("Navigation timeout") }
             try await Task.sleep(for: .milliseconds(20))
         }
@@ -283,12 +326,15 @@ extension PlaywrightDriver {
             if (Array.isArray(v)) return {id, a:v.map(encode)};
             return {id, o:Object.entries(v).map(([k,item]) => ({k,v:encode(item)}))};
         }
-        const result = (
-        \(expression)
-        );
+        // Evaluate as a Script, so statement lists return their completion value.
+        // Anonymous functions need expression context, unlike an arrow function.
+        const code = expression.trim();
+        const script = /^(async\\s+)?function\\b/.test(code)
+            ? '(' + code.replace(/;+$/, '') + '\\n)' : code;
+        const result = (0, eval)(script);
         return encode(await (typeof result === 'function' ? result(decode(argument)) : result));
         """
-        let value = try await view.callAsyncJavaScript(source, arguments: ["argument": argument], in: nil, contentWorld: .page)
+        let value = try await view.callAsyncJavaScript(source, arguments: ["expression": expression, "argument": argument], in: nil, contentWorld: .page)
         return ["value": value ?? ["v": "undefined"]]
     }
 

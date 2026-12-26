@@ -374,6 +374,7 @@ final class BrowserSession: NSObject, NSApplicationDelegate, BrowserActions {
     /// 网页打开的视图（window.open、target=_blank、右键「在新标签页 / 新窗口中打开」）由 WebKit 自己载入：
     /// 不显示起始页，也不把焦点交给地址栏（否则地址栏停在空白编辑状态，后台标签切过去时还会被抢焦点）。
     private func show(_ controller: BrowserWindowController, url: URL?, popup: Bool, background: Bool, initiator: NavigationInitiator = .browser) {
+        defer { playwright?.opened(controller) }
         guard popup else { _ = controller.load(url, initiator: initiator); return }
         controller.updateState()
         if !background { controller.window.makeFirstResponder(controller.webView) }
@@ -394,7 +395,6 @@ final class BrowserSession: NSObject, NSApplicationDelegate, BrowserActions {
             for line in report.lines() { print("[capability] \(line)") }
         }
         controllers.append(controller)
-        playwright?.opened(controller)
         if !downloads.items.isEmpty { controller.downloadsChanged() }
         return controller
     }
@@ -642,6 +642,7 @@ final class BrowserSession: NSObject, NSApplicationDelegate, BrowserActions {
         }
         active.window.makeKeyAndOrderFront(nil)
         active.load(closedWindow.urls[selectedIndex])
+        for controller in restored { playwright?.opened(controller) }
         return active
     }
 
