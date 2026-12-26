@@ -22,7 +22,6 @@
 "%@ 缺少参数值" = "%@ requires a value";
 "%@写入 YES 后回读仍为 NO" = "%@ still reads NO after being set to YES";
 "%@（%@）" = "%@ (%@)";
-"%@（%lld 个节点）" = "%@ (%lld nodes)";
 "%@（回读一致；本机引擎没有总开关读法，只核对了位掩码）" = "%@ (readback verified; this engine has no master-switch getter, so only the bitmask was checked)";
 "%@，%@" = "%@, %@";
 "%@，位掩码已写入，但引擎总开关回读为 NO" = "%@; bitmask written but the engine master switch reads NO";
@@ -38,41 +37,16 @@
 "%@：写入像素比 %lld 后回读为 %lf" = "%@: set pixel ratio %lld, read back %lf";
 "%@：本机 WebKit 没有可用接口，已降级为公开 API 行为（%@）" = "%@: this WebKit has no usable API; fell back to public API behavior (%@)";
 "%@：调用失败，已降级为公开 API 行为（%@）" = "%@: call failed; fell back to public API behavior (%@)";
-"%@：这次没有拿到节点，保留原来的 %lld 个节点" = "%@: no nodes were returned this time; kept the existing %lld nodes";
-"%lld / %lld 个节点" = "%lld / %lld nodes";
 "%lld ms" = "%lld ms";
-"%lld 个节点" = "%lld nodes";
 "%lld 核 CPU · %@ %lld 核 GPU" = "%lld-core CPU · %@ %lld-core GPU";
 "%lld 核 · %@ · devicePixelRatio %lld" = "%lld-core · %@ · devicePixelRatio %lld";
 "%lld 项原生保护" = "%lld native protections";
 "%lld×%lld pt（可用 %lld×%lld）· %@" = "%lld×%lld pt (%lld×%lld available) · %@";
 "(空)" = "(empty)";
-"--device 只能是 none 或 %@" = "--device must be none or one of: %@";
-"--kind 只能是 socks5 或 httpConnect" = "--kind must be socks5 or httpConnect";
-"--mode 只能是 persistent 或 ephemeral" = "--mode must be persistent or ephemeral";
-"--password-stdin 需要同时给 --username" = "--password-stdin also requires --username";
-"--port 必须是整数" = "--port must be an integer";
-"--profile 不是合法 UUID：%@" = "--profile is not a valid UUID: %@";
-"--proxy 不是合法 UUID：%@" = "--proxy is not a valid UUID: %@";
-"--proxy 和 --sub/--node 只能二选一" = "Use either --proxy or --sub/--node, not both";
-"--spi 只能是 default、none、all，或 afp、tz、webrtc、safari、webgpu、fontlist 的逗号组合：%@" = "--spi must be default, none, all, or a comma-separated combination of afp, tz, webrtc, safari, webgpu, fontlist: %@";
-"--sub 不是合法 UUID：%@" = "--sub is not a valid UUID: %@";
-"--sub 和 --node 要一起给" = "--sub and --node must be given together";
-"--tab 必须是大于等于 1 的整数：%@" = "--tab must be an integer greater than or equal to 1: %@";
-"--upstream-proxy 需要合法 UUID 或 none" = "--upstream-proxy needs a valid UUID or none";
-"--upstream-sub 需要合法 UUID，并同时提供 --upstream-node" = "--upstream-sub needs a valid UUID together with --upstream-node";
-"--url 不是合法 URL：%@" = "--url is not a valid URL: %@";
 "-AppleLanguages 进程参数（navigator.language 和 Accept-Language 已实测生效）" = "-AppleLanguages process argument (navigator.language and Accept-Language verified working)";
-"127.0.0.1 上没有空闲端口给 sing-box。" = "No free port on 127.0.0.1 for sing-box.";
-"AI Agent 接入" = "AI Agent Setup";
-"AI Agent 接入…" = "AI Agent Setup…";
-"Agent 消息超过 8 MiB 限制" = "Agent message exceeds the 8 MiB limit";
-"Agent 请求执行失败" = "Agent request failed";
-"Agent 返回了空响应" = "The agent returned an empty response";
 "Apple Pay 银行卡状态披露" = "Apple Pay card status disclosure";
 "Canvas / WebGL / Audio 动态噪声已启用" = "Canvas / WebGL / Audio noise enabled";
 "Canvas / WebGL / Audio 动态噪声（标准模式）" = "Canvas / WebGL / Audio noise (standard mode)";
-"Clash 订阅格式错误，或 Hysteria2 节点字段不完整。" = "The Clash subscription is malformed, or a Hysteria2 node is missing fields.";
 "Cookie、登录状态、本地存储、缓存和浏览历史都已删除，环境配置保留。" = "Cookies, sign-in state, local storage, cache, and browsing history were deleted; the profile configuration is kept.";
 "Cookie、登录状态和缓存保存在磁盘，下次启动还在" = "Cookies, sign-in state, and cache are stored on disk and survive the next launch";
 "GitHub 返回 HTTP %lld" = "GitHub returned HTTP %lld";
@@ -98,8 +72,7 @@
 "Safarier 扩展" = "Safarier Extensions";
 "Skill 同步失败：%@\n可拷贝指南后手动导入。" = "Couldn't sync the Skill: %@\nCopy the guide and import it manually.";
 "Socket 路径超过系统限制：%@" = "Socket path exceeds the system limit: %@";
-"TZ 传不到 WebContent，网页仍是系统时区；开启 --spi tz 使用引擎层覆盖" = "TZ does not reach WebContent, so pages still use the system time zone; enable --spi tz for an engine-level override";
-"VMess 节点的 JSON 无法解析。" = "The VMess node JSON could not be parsed.";
+"TZ 传不到 WebContent，网页仍是系统时区；开启 TZ 使用引擎层覆盖" = "TZ does not reach WebContent, so pages still use the system time zone; enable TZ for an engine-level override";
 "WKPreferences 打开 %@，关闭用户安装字体%@%@（回读一致）；preference readback only: Apple Pay payment authorization, window.safari, Web Push delivery and platform authenticator availability are not verified." = "WKPreferences enables %@; user-installed fonts disabled%@%@ (readback verified); preference readback only: Apple Pay payment authorization, window.safari, Web Push delivery and platform authenticator availability are not verified.";
 "WKPreferences 类对象不可用" = "WKPreferences class object is unavailable";
 "WKWebsiteDataStore.nonPersistent()，窗口关闭即销毁" = "WKWebsiteDataStore.nonPersistent(), destroyed when the window closes";
@@ -110,7 +83,6 @@
 "X / Y 必须是有限数字（网页视口坐标）" = "X and Y must be finite numbers (web viewport coordinates)";
 "afp.navigation：%@" = "afp.navigation: %@";
 "claude.ai · AI 账号快捷入口" = "claude.ai · AI account shortcut";
-"click 缺少目标选择器或引用号（如 e1）" = "click requires a target selector or reference (e.g. e1)";
 "device：%@" = "device: %@";
 "device：设置像素比失败（%@），保持屏幕本身的像素比" = "device: failed to set the pixel ratio (%@); keeping the screen's own pixel ratio";
 "display：%@" = "display: %@";
@@ -125,9 +97,7 @@
 "fontlist：%@" = "fontlist: %@";
 "fontlist：%@，%@" = "fontlist: %@, %@";
 "fontlist：未知状态 %lld：%@" = "fontlist: unknown status %lld: %@";
-"https://… 或直接粘贴 ss:// vless:// 等节点链接" = "https://… or paste ss://, vless://, and other node links";
 "inspector 返回 nil" = "inspector returned nil";
-"macOS 拦下了自带的 sing-box：%@ 带着下载来的隔离标记，而且所在位置是只读的（多半是 App 还在「下载」里，被系统放到了临时位置运行）。把 Safarier.app 拖进「应用程序」，或在终端运行 xattr -dr com.apple.quarantine /Applications/Safarier.app，再重新打开。" = "macOS blocked the bundled sing-box: %@ carries the quarantine flag from downloading, and its location is read-only (the app is probably still in Downloads, so the system runs it from a temporary location). Drag Safarier.app into Applications, or run xattr -dr com.apple.quarantine /Applications/Safarier.app in Terminal, then open it again.";
 "peerConnection = NO（回读一致）" = "peerConnection = NO (readback verified)";
 "processPool 没能安装到引擎配置（回读不是同一对象）" = "processPool could not be installed on the engine configuration (readback is a different object)";
 "processPool.timeZone = %@，独立进程池（%@）" = "processPool.timeZone = %@, dedicated process pool (%@)";
@@ -136,18 +106,12 @@
 "profile %@ 正在运行，先关掉它的窗口" = "Profile %@ is running; close its window first";
 "sRGB · SDR（普通显示器）" = "sRGB · SDR (standard display)";
 "screenshot 缺少输出路径" = "screenshot requires an output path";
-"sing-box 出站 JSON" = "sing-box Outbound JSON";
-"sing-box 启动后马上退出了（退出码 %lld），多半是节点参数有问题，详情见日志。" = "sing-box exited right after starting (exit code %lld); the node settings are likely invalid — see the log for details.";
-"sing-box 校验失败，请检查协议字段及此版本支持的功能。原配置未保存。" = "sing-box validation failed; check the protocol fields and features supported by this version. The previous configuration was not saved.";
-"sing-box 校验超时，原配置未保存。" = "sing-box validation timed out. The previous configuration was not saved.";
-"sing-box 没有在规定时间内监听 127.0.0.1:%lld。" = "sing-box did not listen on 127.0.0.1:%lld in time.";
 "tz：profile 没有设置时区，跳过引擎层时区覆盖" = "tz: profile has no time zone; skipping the engine-level time zone override";
 "· 更新于 %@" = "· Updated %@";
 "、" = ", ";
 "。" = ".";
 "。模式创建后不能更改。" = ". Mode cannot be changed after creation.";
 "「%@」启动失败或异常退出" = "“%@” Failed to Start or Quit Unexpectedly";
-"「%@」已不在订阅里" = "“%@” is no longer in the subscription";
 "上一个" = "Previous";
 "下一个" = "Next";
 "下载" = "Downloads";
@@ -157,7 +121,6 @@
 "不再询问（直接关闭）" = "Don't Ask Again (Close Directly)";
 "不安全" = "Not Secure";
 "不支持的扩展 manifest 版本：%@。" = "Unsupported extension manifest version: %@.";
-"不支持的节点协议：%@。" = "Unsupported node protocol: %@.";
 "个人收藏" = "Favorites";
 "临时" = "Ephemeral";
 "临时无痕 · 关闭窗口即销毁全部网站数据" = "Ephemeral · All site data is destroyed when the window closes";
@@ -178,7 +141,6 @@
 "代理断连阻断（Fail-Closed）" = "Proxy fail-closed blocking";
 "代理缺失" = "Proxy Missing";
 "代理认证失败，请检查用户名和密码。" = "Proxy authentication failed; check the username and password.";
-"以下环境或代理仍引用此订阅：%@。请先更换出站或前置连接。" = "These environments or proxies still reference this subscription: %@. Change their outbound or upstream first.";
 "会删除这个环境的 Cookie、登录状态、本地存储和缓存，环境配置保留。此操作不能撤销。" = "This deletes the profile's cookies, sign-in state, local storage, and cache. The profile configuration is kept. This can't be undone.";
 "会话已关闭" = "Session closed";
 "传输" = "Transport";
@@ -190,19 +152,16 @@
 "例如：机场 A" = "e.g. Provider A";
 "例如：美国-工作" = "e.g., US-Work";
 "保存" = "Save";
-"保存前使用 sing-box 校验，校验成功不代表节点可达。配置随环境保存，修改在下次启动时生效；本地入站和默认路由由应用管理。" = "Validated with sing-box before saving; a passing check does not guarantee the node is reachable. The configuration is stored with the profile and takes effect on next launch; local inbounds and the default route are managed by the app.";
 "停止" = "Stop";
 "停止载入此页面" = "Stop loading this page";
 "像素比要在 WebView 创建后设置" = "The pixel ratio is set after the WebView is created";
 "允许" = "Allow";
 "允许「%@」使用你的%@吗？" = "Allow “%@” to use your %@?";
 "允许检查网页元素" = "Allow Inspecting Web Elements";
-"先连接前置，再连接当前代理。" = "Connects to the upstream first, then to this proxy.";
 "全选" = "Select All";
 "全部显示" = "Show All";
-"公开 API 无法关闭 WebRTC；可用 --spi webrtc 启用原生引擎桥接" = "Public APIs cannot disable WebRTC; enable the native engine bridge with --spi webrtc";
-"公开 API 没有对应开关；可用 --spi afp 启用原生引擎桥接" = "Public APIs expose no such switch; enable the native engine bridge with --spi afp";
-"共 %lld 个节点" = "%lld nodes";
+"公开 API 无法关闭 WebRTC；可用 WebRTC 启用原生引擎桥接" = "Public APIs cannot disable WebRTC; enable the native engine bridge with WebRTC";
+"公开 API 没有对应开关；可用 AFP 启用原生引擎桥接" = "Public APIs expose no such switch; enable the native engine bridge with AFP";
 "共享" = "Share";
 "关于 / GitHub" = "About / GitHub";
 "关于 Safarier" = "About Safarier";
@@ -241,27 +200,10 @@
 "删除此收藏" = "Delete Favorite";
 "删除环境…" = "Delete Profile…";
 "删除环境「%@」？" = "Delete Profile “%@”?";
-"删除订阅…" = "Delete Subscription…";
-"删除订阅「%@」失败" = "Failed to Delete Subscription “%@”";
-"删除订阅「%@」？" = "Delete Subscription “%@”?";
 "刷新「%@」失败" = "Failed to Refresh “%@”";
-"刷新「%@」没有拿到节点" = "No Nodes in Refresh of “%@”";
-"刷新全部订阅" = "Refresh All Subscriptions";
-"刷新订阅" = "Refresh Subscription";
 "前往 GitHub Releases" = "Go to GitHub Releases";
 "前往 claude.ai ›" = "Go to claude.ai ›";
-"前置代理" = "Upstream Proxy";
-"前置代理、前置订阅节点和自定义前置只能选择一种" = "Choose only one of: upstream proxy, upstream subscription node, or custom upstream";
-"前置代理不能选择当前代理。" = "A proxy cannot use itself as its upstream.";
-"前置代理已删除" = "Upstream proxy deleted";
-"前置代理已删除或不可用" = "Upstream proxy deleted or unavailable";
-"前置代理已被删除，请重新选择；连接已阻止。" = "The upstream proxy was deleted; choose another. The connection is blocked.";
 "前置全部窗口" = "Bring All to Front";
-"前置节点" = "Upstream Node";
-"前置节点已不在订阅中，请重新选择；连接已阻止。" = "The upstream node is no longer in the subscription; choose another. The connection is blocked.";
-"前置节点已失效：%@" = "Upstream node is no longer available: %@";
-"前置订阅已删除" = "Upstream subscription deleted";
-"前置订阅已被删除，请重新选择；连接已阻止。" = "The upstream subscription was deleted; choose another. The connection is blocked.";
 "前置连接" = "Upstream";
 "前进" = "Forward";
 "剪切" = "Cut";
@@ -282,21 +224,16 @@
 "发现新版本 %@（当前 v%@）" = "Version %@ Available (Current v%@)";
 "取消" = "Cancel";
 "取消测试" = "Cancel Test";
-"只删除本地保存的订阅链接和节点缓存。" = "Only the locally saved subscription link and node cache are deleted.";
 "只删除环境，保留数据" = "Delete Profile Only, Keep Data";
 "可选" = "Optional";
 "台式主机" = "Desktop";
 "合并所有窗口" = "Merge All Windows";
-"同步 Skill 并查看 AI Agent 接入指南" = "Sync the Skill and view the AI Agent setup guide";
 "名称" = "Name";
 "名称不能为空。" = "Name cannot be empty.";
 "名称太长（%lld 个字符，最多 64）。" = "Name is too long (%lld characters; 64 max).";
 "后退" = "Back";
-"向 Agent Socket 发送请求失败（errno %d）" = "Failed to send the request to the agent socket (errno %d)";
-"启动时为这个环境单独起一个 sing-box，把节点转成本地 SOCKS5 交给 WebKit；节点连不上时页面加载失败，不会退回直连。节点按名字匹配，订阅刷新后仍然有效。" = "Launches a dedicated sing-box for this profile, exposing the node as a local SOCKS5 endpoint for WebKit. If the node is unreachable, pages fail to load instead of falling back to Direct. Nodes are matched by name, so the choice survives subscription refreshes.";
 "启动浏览器" = "Launch Browser";
 "在后台标签页中打开链接" = "Open Link in Background Tab";
-"在左侧「代理」中统一管理 HTTP / SOCKS5 代理和前置连接，供多个环境复用。已配置前置时使用完整两跳链路，修改后需重启环境。" = "HTTP / SOCKS5 proxies and upstream links are managed under “Proxies” on the left and shared by multiple environments. With an upstream configured the full two-hop chain is used; restart the environment after changes.";
 "在左侧「代理」中统一管理 HTTP / SOCKS5 代理，供多个环境复用。由 WebKit 直接连接，修改后需重启环境。" = "Manage HTTP / SOCKS5 proxies under Proxies on the left and reuse them across profiles. WebKit connects directly; restart the profile after changes.";
 "在左侧列表里选择要查看的项目。" = "Select an item in the sidebar to view it.";
 "在新标签页中打开图像" = "Open Image in New Tab";
@@ -311,10 +248,8 @@
 "在页面中查找" = "Find on Page";
 "地址" = "Address";
 "基于 macOS 原生 WebKit 构建的多环境隔离浏览器\n\n%@" = "An isolated multi-profile browser built on macOS WebKit.\n\n%@";
-"基于系统 WebKit 原生能力实现，不向网页注入任何篡改脚本。高级隐私保护、Safari 专有接口与字体、按语言收窄字体已默认开启；配置代理或节点时默认一并关闭 WebRTC，防止 STUN 泄露真实 IP。" = "Implemented with native WebKit capabilities; no spoofing scripts are injected into pages. Advanced Privacy Protection, Safari-specific APIs and fonts, and language-based font narrowing are on by default; WebRTC is turned off by default when a proxy or node is configured to prevent STUN from leaking your real IP.";
+"基于系统 WebKit 原生能力实现，不向网页注入任何篡改脚本。高级隐私保护、Safari 专有接口与字体、按语言收窄字体已默认开启；配置代理时默认一并关闭 WebRTC，防止 STUN 泄露真实 IP。" = "Implemented with native WebKit capabilities; no spoofing scripts are injected into pages. Advanced Privacy Protection, Safari-specific APIs and fonts, and language-based font narrowing are on by default; WebRTC is turned off by default when a proxy is configured to prevent STUN from leaking your real IP.";
 "填写一个出站对象，不是完整配置。可包含认证信息；复制或分享前请移除密码。" = "Enter a single outbound object, not a full configuration. It can include credentials; remove the password before copying or sharing.";
-"填订阅网址（内容可以是 Base64 或逐行的节点链接），或者直接粘贴一条或多条节点链接：ss:// ss2022:// vless:// vmess:// trojan:// anytls:// socks://。添加时会立即解析一次节点；直接粘贴的链接保存在本机，hysteria2 等暂不支持的协议会跳过。" = "Enter a subscription URL (Base64 or one node link per line), or paste one or more node links: ss:// ss2022:// vless:// vmess:// trojan:// anytls:// socks://. Nodes are parsed once when you add it. Pasted links are stored locally; unsupported protocols such as hysteria2 are skipped.";
-"填订阅网址（内容可以是 Base64、逐行节点链接或 Hysteria2 Clash YAML），或者直接粘贴一条或多条节点链接：ss:// ss2022:// vless:// vmess:// trojan:// anytls:// socks://。添加时会立即解析一次节点；直接粘贴的链接保存在本机，TUIC 等暂不支持的协议会跳过；Hysteria2 请使用 Clash YAML 订阅。" = "Enter a subscription URL (Base64, one node link per line, or Hysteria2 Clash YAML), or paste one or more node links: ss:// ss2022:// vless:// vmess:// trojan:// anytls:// socks://. Nodes are parsed once when added. Pasted links are stored locally; unsupported protocols such as TUIC are skipped; use Clash YAML for Hysteria2.";
 "备注" = "Notes";
 "复制「%@」失败" = "Failed to Duplicate “%@”";
 "复制全部设置，新环境不带 Cookie 和登录状态" = "Copy all settings. The new profile starts without cookies or sign-in state.";
@@ -334,11 +269,8 @@
 "实际大小" = "Actual Size";
 "密码" = "Password";
 "密码保存在 macOS 钥匙串中。保存后可供多个环境选择；已运行的环境需要重启后才会使用新设置。" = "The password is stored in the macOS Keychain. Once saved, any profile can select this proxy; running profiles pick up the new settings after a restart.";
-"导入 %lld 个节点。" = "Imported %lld nodes.";
-"导入 %lld 个节点；跳过 %lld 个暂不支持的节点（%@）。" = "Imported %lld nodes; skipped %lld unsupported nodes (%@).";
 "导出为 PDF…" = "Export as PDF…";
 "将标签页移到新窗口" = "Move Tab to New Window";
-"将此代理用作前置的代理" = "Proxies using this as their upstream";
 "将网页与 Worker 内的 JavaScript 时区同步为当前环境的时区设置" = "Syncs JavaScript time zones in pages and workers with the profile's time zone setting";
 "尚未关联环境。在新建或编辑环境的「独立代理」中选择此代理。" = "No profiles are linked yet. Select this proxy under “Standalone Proxy” when creating or editing a profile.";
 "尚未创建（首次启动后生成）" = "Not created yet (generated on first launch)";
@@ -352,7 +284,6 @@
 "已删除代理 %@" = "Deleted proxy %@";
 "已删除扩展 %@" = "Removed extension %@";
 "已加载扩展：%@" = "Extension loaded: %@";
-"已同步 safarier-browser Skill 到 Claude Code 与 Codex 的技能目录。重新加载 Agent 的技能列表后，即可操作环境、填表和截图。其他客户端可导入指南。\n\n遇到验证码或需要确认的步骤，可用 agent focus 切回窗口人工完成。" = "The safarier-browser Skill is now synced to the Claude Code and Codex skill folders. After reloading the agent's skill list, it can drive profiles, fill forms, and take screenshots. Other clients can import the guide.\n\nIf a CAPTCHA or confirmation step appears, use agent focus to switch back to the window and finish it by hand.";
 "已启动 %@，pid %d，日志 %@" = "Launched %@, pid %d, log %@";
 "已启用" = "Enabled";
 "已在后台启动环境「%@」（%@）" = "Started profile “%@” in the background (%@)";
@@ -373,7 +304,6 @@
 "已经有相同 ID 的记录。" = "A record with the same ID already exists.";
 "已自动保存当前打开的标签页与登录状态，下次可在「历史记录」中一键恢复。" = "Open tabs and sign-in state were saved automatically. You can restore them from History at any time.";
 "已被删除的代理（%@）" = "Deleted proxy (%@)";
-"已配置前置连接" = "Upstream configured";
 "帮助" = "Help";
 "常用" = "Common";
 "常用语言" = "Common Languages";
@@ -419,7 +349,6 @@
 "扩展的 manifest.json 无效或缺失。" = "The extension's manifest.json is invalid or missing.";
 "找不到 /Applications/Safari.app，保持 WebKit 默认 UA" = "/Applications/Safari.app not found; keeping the WebKit default UA";
 "找不到 profile %@" = "Profile not found: %@";
-"找不到 sing-box（%@），订阅节点要靠它连出去。Safarier.app 里自带一份；单独用命令行版时请 brew install sing-box，或用环境变量 SAFARIER_SINGBOX 指定路径。" = "sing-box was not found (%@); subscription nodes need it to connect. Safarier.app bundles its own copy; when using the command-line build, run brew install sing-box, or set the path with the SAFARIER_SINGBOX environment variable.";
 "找不到 subscription %@" = "Subscription not found: %@";
 "找不到代理 %@" = "Proxy not found: %@";
 "找不到代理" = "Proxy not found";
@@ -427,7 +356,6 @@
 "找不到服务器" = "Server not found";
 "找不到标签页 #%lld（当前共 %lld 个标签页）" = "Tab #%lld not found (%lld tabs open)";
 "找不到环境「%@」（可传 Profile UUID 或环境名称）" = "Profile “%@” not found (pass a profile UUID or profile name)";
-"找不到订阅 %@" = "Subscription not found: %@";
 "拷贝" = "Copy";
 "拷贝接入指南" = "Copy Setup Guide";
 "拷贝环境诊断摘要" = "Copy Environment Diagnostics Summary";
@@ -459,7 +387,6 @@
 "新建环境" = "New Profile";
 "新建环境…" = "New Profile…";
 "新建窗口" = "New Window";
-"无前置时由 WebKit 直接连接。修改在关联环境下次启动时生效。" = "Without an upstream, WebKit connects directly. Changes apply the next time a linked environment starts.";
 "无效的 URL：%@" = "Invalid URL: %@";
 "无法启动「%@」" = "Could Not Start “%@”";
 "无法建立安全连接" = "Could not establish a secure connection";
@@ -467,20 +394,16 @@
 "无法打开元数据目录：%@" = "Couldn't open the metadata folder: %@";
 "无法打开该页面" = "Can’t Open the Page";
 "无法打开页面" = "Cannot Open Page";
-"无法核验 sing-box 进程 %lld 的身份，已停止启动。" = "Could not verify the identity of sing-box process %lld; startup was aborted.";
 "无法获取 SHA-256 校验文件，已放弃安装" = "Couldn't fetch the SHA-256 checksum file, so installation was cancelled.";
-"无法解析 Agent 响应：%@" = "Could not parse the agent response: %@";
 "无法解析代理服务器地址。" = "Could not resolve the proxy server address.";
 "无法解析测试站点地址。" = "Could not resolve the test site address.";
 "无法解码 snapshot JSON" = "Could not decode the snapshot JSON";
 "无法识别版本号：%@" = "Unrecognized version number: %@";
 "无法读取扩展列表：%@" = "Couldn’t read the extension list: %@";
 "无法连接代理服务器，请检查地址、端口及服务是否开启。" = "Could not connect to the proxy server; check the address and port, and whether the service is running.";
-"无法连接到环境 Agent Socket（%@, errno %d）" = "Could not connect to the profile agent socket (%@, errno %d)";
 "无法连接服务器" = "Could not connect to the server";
 "无法重新启动 Safarier" = "Couldn't Restart Safarier";
 "无认证" = "No authentication";
-"既不是订阅网址（https://…），也不是节点链接（ss:// vless:// 等）或 Base64 订阅内容。" = "This is neither a subscription URL (https://…), a node link (ss://, vless://, and so on), nor Base64 subscription content.";
 "日志：%@" = "Log: %@";
 "日语" = "Japanese";
 "时区" = "Time Zone";
@@ -499,7 +422,7 @@
 "显示第 %lld 个标签页" = "Show Tab %lld";
 "显示网页检查器" = "Show Web Inspector";
 "显示页面源代码" = "Show Page Source";
-"普通 WKWebView 没有 ApplePaySession、PushManager、navigator.mediaDevices，网页还能看到后来下载和用户安装的字体；可用 --spi safari 打开" = "A plain WKWebView lacks ApplePaySession, PushManager and navigator.mediaDevices, and pages can still see downloaded and user-installed fonts; enable with --spi safari";
+"普通 WKWebView 没有 ApplePaySession、PushManager、navigator.mediaDevices，网页还能看到后来下载和用户安装的字体；可用 Safari API 打开" = "A plain WKWebView lacks ApplePaySession, PushManager and navigator.mediaDevices, and pages can still see downloaded and user-installed fonts; enable with Safari API";
 "智能防跟踪没有确认开启（%@）" = "ITP could not be confirmed enabled (%@)";
 "智能防跟踪（ITP）开启（回读一致）" = "Intelligent Tracking Prevention (ITP) enabled (readback verified)";
 "更新包里没有 Safarier.app" = "The update package doesn't contain Safarier.app.";
@@ -511,7 +434,6 @@
 "未保存的修改" = "Unsaved Changes";
 "未启用" = "Disabled";
 "未找到" = "Not found";
-"未知 agent 子命令：%@（可用 skill、install-skill、spaces、open、snapshot、click、fill、type、click-xy、wait、focus、eval、screenshot、tab-list、tab-new、tab-close）" = "Unknown agent subcommand: %@ (available: skill, install-skill, spaces, open, snapshot, click, fill, type, click-xy, wait, focus, eval, screenshot, tab-list, tab-new, tab-close)";
 "未知" = "Unknown";
 "未知原因" = "Unknown reason";
 "未知命令：%@\n%@" = "Unknown command: %@\n%@";
@@ -547,17 +469,13 @@
 "正在刷新…" = "Refreshing…";
 "正在启动" = "Starting";
 "正在启动…" = "Starting…";
-"正在拉取节点…" = "Fetching nodes…";
 "正在替换并重启…" = "Installing and relaunching…";
 "正在校验 SHA-256…" = "Verifying SHA-256…";
 "正在清理…" = "Cleaning…";
 "正在解压并验证签名…" = "Extracting and verifying the signature…";
 "正在通过完整两跳链路请求 HTTPS…" = "Requesting HTTPS through the full two-hop chain…";
 "正在通过此代理请求 HTTPS…" = "Requesting HTTPS through this proxy…";
-"此代理已被「%@」用作前置，不能再添加前置。" = "This proxy is used as an upstream by “%@”; it cannot have its own upstream.";
-"此代理正被其他代理用作前置，不能再添加前置连接。" = "Another proxy uses this one as its upstream, so it cannot have an upstream itself.";
 "此网页" = "This page";
-"此节点已不在订阅中，请重新选择。" = "This node is no longer in the subscription. Choose another.";
 "每个环境有独立的 Cookie、存储、语言、时区和代理，在自己的窗口里运行。" = "Each profile has its own cookies, storage, language, time zone, and proxy, and runs in its own window.";
 "沙盒" = "Sandbox";
 "沙盒模式" = "Sandbox Mode";
@@ -565,8 +483,6 @@
 "没有从标准输入读到密码" = "No password was read from standard input";
 "没有找到与「%@」相符的历史记录" = "No history matching “%@”";
 "没有找到代理认证密码，请编辑代理并重新保存密码。" = "The proxy authentication password was not found; edit the proxy and save the password again.";
-"没有找到节点链接。" = "No node links were found.";
-"没有节点" = "No Nodes";
 "没有连接到互联网" = "Not connected to the internet";
 "法语" = "French";
 "泰语" = "Thai";
@@ -580,9 +496,6 @@
 "添加个人收藏" = "Add Favorite";
 "添加代理" = "Add Proxy";
 "添加代理…" = "Add Proxy…";
-"添加订阅" = "Add Subscription";
-"添加订阅…" = "Add Subscription…";
-"添加订阅失败：%@" = "Failed to add subscription: %@";
 "清理" = "Clear";
 "清理「%@」的数据失败" = "Failed to Clear Data for “%@”";
 "清理「%@」的沙盒数据？" = "Clear Sandbox Data for “%@”?";
@@ -594,8 +507,7 @@
 "点击检测出口 IP ›" = "Click to check exit IP ›";
 "特性列表里没有 %@" = "The feature list does not contain %@";
 "独立代理" = "Standalone Proxy";
-"独立代理、订阅节点和自定义代理只能选一个。" = "Choose only one outbound: a standalone proxy, a subscription node, or a custom proxy.";
-"独立代理由 WebKit 直接连接，无需 sing-box。修改在关联环境下次启动时生效。" = "Standalone proxies are used by WebKit directly, without sing-box. Changes apply the next time a linked profile starts.";
+"请选择一种有效的出站方式。" = "Choose one valid outbound route.";
 "独立数据沙盒" = "Isolated data sandbox";
 "独立沙盒" = "Isolated sandbox";
 "独立网站数据沙盒" = "Isolated site data sandbox";
@@ -610,15 +522,12 @@
 "用户名" = "Username";
 "用户名和密码认证" = "Username and Password Authentication";
 "用户名：%@ · 密码保存在钥匙串" = "Username: %@ · Password stored in Keychain";
-"用法：\n  safarier profile list\n  safarier profile create --name NAME [--mode persistent|ephemeral] [--lang proxy|timezone|en-US,en] [--tz proxy|system|America/Los_Angeles] [--url https://example.com] [--proxy PROXY_ID | --sub SUBSCRIPTION_ID --node NODE_NAME] [--device MODEL] [--notes TEXT] [--spi default|none|all|afp,tz,webrtc,safari,webgpu,fontlist]\n  safarier profile update PROFILE_ID [--name NAME] [--lang proxy|timezone|en-US,en] [--tz proxy|system|ZONE] [--url URL|none] [--proxy PROXY_ID|none | --sub SUBSCRIPTION_ID --node NODE_NAME | --node none] [--device MODEL|none] [--notes TEXT] [--spi default|none|all|afp,tz,webrtc,safari,webgpu,fontlist]\n  safarier profile clone PROFILE_ID [--name NAME]\n  safarier profile delete PROFILE_ID [--purge-data]\n  safarier proxy list\n  safarier proxy add --name NAME --kind socks5|httpConnect --host HOST --port PORT [--username USER] [--password-stdin] [--upstream-proxy ID | --upstream-sub ID --upstream-node NAME | --upstream-json-file PATH]\n  safarier proxy update PROXY_ID [--upstream-proxy ID|none | --upstream-sub ID --upstream-node NAME | --upstream-json-file PATH]\n  safarier proxy delete PROXY_ID\n  safarier sub add --name NAME --url URL|节点链接|-\n  safarier sub list\n  safarier sub update [SUBSCRIPTION_ID]\n  safarier sub nodes SUBSCRIPTION_ID\n  safarier device list\n  safarier ext list\n  safarier ext safari\n  safarier ext add PATH [--profile PROFILE_ID --yes]\n  safarier ext enable NAME_OR_ID --profile PROFILE_ID --yes\n  safarier ext disable NAME_OR_ID --profile PROFILE_ID\n  safarier ext remove NAME_OR_ID\n  safarier launch PROFILE_ID [--url URL] [--spi LIST] [--background]\n  safarier probe PROFILE_ID [--url URL] [--spi LIST]\n  safarier agent skill | install-skill | spaces\n  safarier agent open PROFILE_ID_OR_NAME [URL] [--background] [--new-tab]\n  safarier agent snapshot PROFILE_ID_OR_NAME [--tab N]\n  safarier agent click PROFILE_ID_OR_NAME REF_OR_SELECTOR [--tab N]\n  safarier agent fill PROFILE_ID_OR_NAME REF_OR_SELECTOR TEXT [--tab N]\n  safarier agent type PROFILE_ID_OR_NAME REF_OR_SELECTOR TEXT [--delay-ms 30] [--tab N]\n  safarier agent click-xy PROFILE_ID_OR_NAME X Y [--hold-ms MS] [--tab N]\n  safarier agent wait PROFILE_ID_OR_NAME SELECTOR_OR_TEXT [--timeout-ms 10000] [--tab N]\n  safarier agent focus PROFILE_ID_OR_NAME [--tab N]\n  safarier agent eval PROFILE_ID_OR_NAME JS_CODE [--tab N]\n  safarier agent screenshot PROFILE_ID_OR_NAME OUTPUT_PATH [--tab N]\n  safarier agent tab-list | tab-new | tab-close PROFILE_ID_OR_NAME [--tab N]\n--sub/--node：出站走订阅里的节点（按节点名匹配，名字带空格时加引号）；启动时自动起 sing-box 转成本地 SOCKS5。\n       和 --proxy 二选一：设了一个就清掉另一个。\n--lang/--tz：proxy（或 auto）= 跟随代理，每次启动按代理出口 IP 的国家自动设置；直连时按这台 Mac 当前网络（含系统级 VPN）的出口 IP；\n       --lang timezone（兼容 system / none）= 按生效时区匹配；--tz system（或 none）= 跟随系统时区。\n       其它值是语言标签（逗号分隔）或时区标识。未自定义语言时优先匹配生效时区，无地区时区时跟随系统。\n--device：模拟机型（见 device list），决定浏览窗口的默认视口尺寸、比例和屏幕色域 / HDR。\n--spi：系统 WebKit 原生隐私能力。afp=高级隐私保护（反指纹），tz=引擎层时区同步，webrtc=关闭 WebRTC，\n       safari=打开 Safari 专有接口（ApplePaySession、PushManager、navigator.mediaDevices），并像 Safari 一样关闭用户安装字体，\n       webgpu=打开 WebGPU（真 Safari 在 macOS 15 上没有，打开后和真 Safari 不一致），\n       fontlist=按环境语言过滤内置与下载的中日韩专用字体（如英文环境隐藏宋体、冬青黑体、苹方），保留通用字体回退。\n       新建环境默认 default（afp,tz,safari,fontlist）；all 是全部六项。launch/probe 上的 --spi 只覆盖这一次运行。\nsub add --url：订阅网址（http / https / file），或直接给节点链接（ss:// ss2022:// vless:// vmess:// trojan:// anytls:// socks://，\n       多条用换行分隔，也可以是 Base64；- 表示从标准输入读）。直接给的链接保存在元数据目录的 subscriptions-inline/ 里，\n       sub update 时重新读它。订阅里 hysteria2 等暂不支持的协议会跳过，其余节点照常导入。\nprofile clone：复制全部设置到新环境（新 ID，不复制 Cookie 等网站数据），默认名字加「副本」。\n前置连接：本机 → 前置代理/节点 → 当前代理 → 网站。仅支持两跳；--upstream-proxy none 清除前置。\n       自定义前置从文件读取单个 sing-box 出站 JSON，避免认证信息出现在命令行参数中。\n环境变量 SAFARIER_HOME 可覆盖元数据目录（默认 ~/Library/Application Support/Safarier）。" = "Usage:\n  safarier profile list\n  safarier profile create --name NAME [--mode persistent|ephemeral] [--lang proxy|timezone|en-US,en] [--tz proxy|system|America/Los_Angeles] [--url https://example.com] [--proxy PROXY_ID | --sub SUBSCRIPTION_ID --node NODE_NAME] [--device MODEL] [--notes TEXT] [--spi default|none|all|afp,tz,webrtc,safari,webgpu,fontlist]\n  safarier profile update PROFILE_ID [--name NAME] [--lang proxy|timezone|en-US,en] [--tz proxy|system|ZONE] [--url URL|none] [--proxy PROXY_ID|none | --sub SUBSCRIPTION_ID --node NODE_NAME | --node none] [--device MODEL|none] [--notes TEXT] [--spi default|none|all|afp,tz,webrtc,safari,webgpu,fontlist]\n  safarier profile clone PROFILE_ID [--name NAME]\n  safarier profile delete PROFILE_ID [--purge-data]\n  safarier proxy list\n  safarier proxy add --name NAME --kind socks5|httpConnect --host HOST --port PORT [--username USER] [--password-stdin] [--upstream-proxy ID | --upstream-sub ID --upstream-node NAME | --upstream-json-file PATH]\n  safarier proxy update PROXY_ID [--upstream-proxy ID|none | --upstream-sub ID --upstream-node NAME | --upstream-json-file PATH]\n  safarier proxy delete PROXY_ID\n  safarier sub add --name NAME --url URL|NODE_LINK|-\n  safarier sub list\n  safarier sub update [SUBSCRIPTION_ID]\n  safarier sub nodes SUBSCRIPTION_ID\n  safarier device list\n  safarier ext list\n  safarier ext safari\n  safarier ext add PATH [--profile PROFILE_ID --yes]\n  safarier ext enable NAME_OR_ID --profile PROFILE_ID --yes\n  safarier ext disable NAME_OR_ID --profile PROFILE_ID\n  safarier ext remove NAME_OR_ID\n  safarier launch PROFILE_ID [--url URL] [--spi LIST] [--background]\n  safarier probe PROFILE_ID [--url URL] [--spi LIST]\n  safarier agent skill | install-skill | spaces\n  safarier agent open PROFILE_ID_OR_NAME [URL] [--background] [--new-tab]\n  safarier agent snapshot PROFILE_ID_OR_NAME [--tab N]\n  safarier agent click PROFILE_ID_OR_NAME REF_OR_SELECTOR [--tab N]\n  safarier agent fill PROFILE_ID_OR_NAME REF_OR_SELECTOR TEXT [--tab N]\n  safarier agent type PROFILE_ID_OR_NAME REF_OR_SELECTOR TEXT [--delay-ms 30] [--tab N]\n  safarier agent click-xy PROFILE_ID_OR_NAME X Y [--hold-ms MS] [--tab N]\n  safarier agent wait PROFILE_ID_OR_NAME SELECTOR_OR_TEXT [--timeout-ms 10000] [--tab N]\n  safarier agent focus PROFILE_ID_OR_NAME [--tab N]\n  safarier agent eval PROFILE_ID_OR_NAME JS_CODE [--tab N]\n  safarier agent screenshot PROFILE_ID_OR_NAME OUTPUT_PATH [--tab N]\n  safarier agent tab-list | tab-new | tab-close PROFILE_ID_OR_NAME [--tab N]\n--sub/--node: outbound goes through a node in the subscription (matched by node name; quote names that contain spaces); sing-box is started automatically at launch and exposed as a local SOCKS5 proxy.\n       Mutually exclusive with --proxy: setting one clears the other.\n--lang/--tz: proxy (or auto) = follow the proxy, set on every launch from the country of the proxy exit IP; without a proxy, from the exit IP of this Mac's network, including a system-wide VPN;\n       --lang timezone (also system / none) = match the effective time zone; --tz system (or none) = follow the system time zone.\n       any other value is a comma-separated list of language tags or a time zone identifier. Unless languages are customized, match the effective time zone first, then follow the system when no regional time zone is available.\n--device: simulated device model (see device list); sets the browser window's default viewport size, scale, and color gamut / HDR.\n--spi: native WebKit privacy features. afp=Advanced Privacy Protection (anti-fingerprinting), tz=engine-level time zone sync, webrtc=disable WebRTC,\n       safari=enable Safari-only interfaces (ApplePaySession, PushManager, navigator.mediaDevices) and disable user-installed fonts like Safari,\n       webgpu=enable WebGPU (real Safari on macOS 15 does not have it, so enabling it diverges from Safari),\n       fontlist=filter built-in and downloaded CJK-specific fonts by profile language (e.g. hide Songti, Hiragino Sans GB and PingFang in English profiles), while retaining general font fallback.\n       New profiles default to default (afp,tz,safari,fontlist); all means all six. --spi on launch/probe overrides just this run.\nsub add --url: subscription URL (http / https / file), or inline node links (ss:// ss2022:// vless:// vmess:// trojan:// anytls:// socks://,\n       multiple links separated by newlines; Base64 also accepted; - reads from standard input). Inline links are stored in subscriptions-inline/\n       in the metadata directory and re-read on sub update. Protocols a subscription does not support yet (e.g. hysteria2) are skipped; other nodes import as usual.\nprofile clone: copy all settings into a new profile (new ID; site data such as cookies is not copied); the default name gets a “copy” suffix.\nupstream: this Mac → upstream proxy/node → this proxy → website. Two hops only; --upstream-proxy none clears the upstream.\n       A custom upstream is read from a file containing one sing-box outbound JSON object, so credentials never appear in command-line arguments.\nThe SAFARIER_HOME environment variable overrides the metadata directory (default ~/Library/Application Support/Safarier).";
 "电话号码识别" = "Phone number detection";
 "留空保留原密码" = "Leave blank to keep current password";
 "登录" = "Sign In";
 "登录「%@」" = "Sign In to “%@”";
 "白名单只有 %lld 个名字，异常偏少，没有设置" = "The allowlist has only %lld names, which is unusually few; not applied";
-"目前仅支持两跳，请选择未配置前置连接的代理。" = "Only two hops are supported; choose a proxy without its own upstream.";
 "目标视口 %lld×%lld，屏幕放不下，实际视口缩小为 %lld×%lld" = "Target viewport %lld×%lld does not fit the screen; the actual viewport is scaled down to %lld×%lld.";
-"直接粘贴的节点链接（保存在本机）" = "Pasted node link (stored locally)";
 "直连" = "Direct";
 "确定要清除环境「%@」的所有历史记录吗？" = "Clear all history for environment “%@”?";
 "确认关闭环境「%@」的浏览窗口吗？" = "Close the browsing window for environment “%@”?";
@@ -629,7 +538,6 @@
 "立即更新并重启" = "Update and Relaunch";
 "端口" = "Port";
 "端口必须是 1–65535 之间的整数。" = "The port must be an integer between 1 and 65535.";
-"等待 Agent 响应超时" = "Timed out waiting for the agent response";
 "简体中文" = "Chinese (Simplified)";
 "管理已安装扩展…" = "Manage Installed Extensions…";
 "粘贴" = "Paste";
@@ -641,7 +549,6 @@
 "繁体中文（台湾）" = "Chinese (Traditional, Taiwan)";
 "繁体中文（香港）" = "Chinese (Traditional, Hong Kong)";
 "绑定环境" = "Profiles";
-"绑定的订阅已经不存在。" = "The bound subscription no longer exists.";
 "结束运行" = "Stop";
 "给了 --username 就要用 --password-stdin 提供密码" = "When --username is given, supply the password with --password-stdin";
 "缓存推测校验" = "Speculative cache validation";
@@ -667,38 +574,14 @@
 "网络连接中断" = "The network connection was lost";
 "网页看到的" = "Seen by Websites";
 "脚本执行失败：%@" = "Script failed: %@";
-"自定义 sing-box" = "Custom sing-box";
 "自定义" = "Custom";
-"自定义代理（经 sing-box）" = "Custom proxy (via sing-box)";
-"自定义前置" = "Custom Upstream";
 "自定义起始页" = "Customize Start Page";
-"节点" = "Node";
-"节点缺失" = "Node Missing";
 "芯片规格" = "Chip";
 "英语（美国）" = "English (US)";
 "英语（英国）" = "English (UK)";
 "西班牙语" = "Spanish";
 "视口 %lld×%lld" = "Viewport %lld×%lld";
 "视口尺寸和纵横比、devicePixelRatio、显示器分辨率与可用区域、P3 色域和 HDR（网页的 color-gamut / dynamic-range 媒体查询）按机型设置，宿主机屏幕放不下时初始窗口等比缩小。高级隐私保护和机型互不影响：开启时网页的 screen 和 outer 尺寸随视口收敛，和真 Safari 无痕窗口一样；关闭时网页的 screen 报目标机型显示器的分辨率（台式机按搭配的显示器算），可用高度扣掉菜单栏。CPU 核数和 GPU 名称按真 Safari 的规则给：WebKit 只报 4 或 8 核、GPU 一律写「Apple GPU」，所以这几款机型在真 Safari 里都是 8 核 · Apple GPU，写成芯片规格反而露馅。" = "Viewport size and aspect ratio, devicePixelRatio, display resolution and available area, P3 gamut and HDR (the page's color-gamut / dynamic-range media queries) follow the device model; the initial window scales down proportionally when it does not fit the host screen. Advanced Privacy Protection and device model are independent: when it is on, the page's screen and outer sizes shrink to the viewport, exactly like a real Safari private window; when it is off, the page's screen reports the target model's display resolution (for desktops, the paired display), with the menu bar subtracted from the available height. CPU core count and GPU name follow real Safari's rules: WebKit only ever reports 4 or 8 cores and always spells the GPU as “Apple GPU”, so all of these models appear as 8-core · Apple GPU in real Safari — reporting the chip's actual specs would give it away.";
-"订阅" = "Subscriptions";
-"订阅「%@」节点「%@」（经 sing-box）" = "Subscription “%@” node “%@” (via sing-box)";
-"订阅「%@」还在使用" = "Subscription “%@” Is Still in Use";
-"订阅「%@」里没有节点「%@」。" = "Subscription “%@” has no node “%@”.";
-"订阅「%@」里没有节点「%@」（用 sub nodes %@ 查看）" = "Subscription “%@” has no node “%@” (check with sub nodes %@)";
-"订阅内容既不是 UTF-8 文本，也不是合法的 Base64。" = "The subscription content is neither UTF-8 text nor valid Base64.";
-"订阅名称不能为空。" = "Subscription name cannot be empty.";
-"订阅名称太长（%lld 个字符，最多 128）。" = "Subscription name is too long (%lld characters; 128 max).";
-"订阅已删除" = "Subscription deleted";
-"订阅服务器返回 HTTP %lld。" = "The subscription server returned HTTP %lld.";
-"订阅节点" = "Subscription Node";
-"订阅这次返回的内容里没有可用节点，保留原来的 %lld 个节点。" = "The subscription returned no usable nodes this time; the existing %lld nodes were kept.";
-"订阅里有一行无法解析（%@://…）。" = "A line in the subscription could not be parsed (%@://…).";
-"订阅里有不完整的节点：%@。" = "The subscription contains an incomplete node: %@.";
-"订阅里有节点使用了 sing-box 不支持的 Shadowsocks 加密方式「%@」。" = "A node in the subscription uses a Shadowsocks cipher that sing-box does not support: “%@”.";
-"订阅里没有可识别的节点，点「刷新订阅」重新拉取。" = "This subscription has no recognizable nodes. Click “Refresh Subscription” to fetch it again.";
-"订阅链接" = "Subscription Link";
-"订阅链接只能是 http、https 或 file，现在是「%@」。" = "The subscription URL must be http, https, or file; it is currently “%@”.";
-"订阅链接缺少主机名。" = "The subscription URL is missing a host name.";
 "认证" = "Authentication";
 "记录不存在，可能已经在别处删除。" = "The record does not exist; it may have been deleted elsewhere.";
 "访问 GitHub 主页" = "Visit GitHub";
@@ -716,13 +599,10 @@
 "请填写服务器地址和 1–65535 之间的端口。" = "Enter a server address and a port between 1 and 65535.";
 "请填写认证密码。编辑已有代理时留空可保留原密码。" = "Enter the authentication password. Leave it blank to keep the existing password when editing.";
 "请填写语言标签（例如 en-US, en），或改选「跟随系统」。" = "Enter a language tag (e.g., en-US, en), or choose Follow System.";
-"请提供前置连接选项；--upstream-proxy none 清除前置" = "Provide an upstream option; --upstream-proxy none clears the upstream";
 "请求格式无效：%@" = "Invalid request format: %@";
 "请求耗时" = "Request Time";
 "请输入密码" = "Enter password";
 "请选择代理。" = "Select a proxy.";
-"请选择订阅和节点。" = "Select a subscription and a node.";
-"请选择订阅里的节点。" = "Select a node from the subscription.";
 "读取数据失败" = "Failed to Load Data";
 "调用失败：%@" = "Call failed: %@";
 "起始网址只能是 http 或 https，现在是「%@」。" = "The start page URL must be http or https; it is currently “%@”.";
@@ -730,7 +610,6 @@
 "超时（%lld 秒）" = "Timed out after %lld seconds";
 "跟随代理" = "Follow Proxy";
 "跟随代理（按出口 IP 自动匹配）" = "Follow Proxy (auto-matched by egress IP)";
-"跟随代理：每次启动经代理查询出口 IP 所在国家，自动设置语言和时区（时区跟随时一并开启引擎层时区同步）；查询失败时按节点名称推断，仍无法判断则跟随系统。" = "Follow Proxy looks up the exit IP's country through the proxy on each launch and sets language and time zone automatically (engine-level time zone synchronization is enabled along with it); if the lookup fails it infers from the node name and falls back to Follow System when undetermined.";
 "跟随系统" = "Follow System";
 "跟随系统时使用宿主机的语言和时区。" = "Follow System uses the host Mac's language and time zone.";
 "跟随系统时区" = "Follows system time zone";
@@ -745,15 +624,10 @@
 "还没有日志" = "No log yet";
 "还没有独立代理。请先在管理窗口左侧的「代理」中添加 HTTP 或 SOCKS5 代理。" = "No standalone proxies yet. Add an HTTP or SOCKS5 proxy under Proxies in the manager window first.";
 "还没有环境" = "No profiles yet";
-"还没有订阅" = "No subscriptions yet";
 "这个环境已经在运行。" = "This profile is already running.";
 "这个环境正在运行，修改在下次启动时生效" = "This profile is running; changes take effect on next launch.";
-"这个环境的 sing-box 已经在运行。" = "sing-box for this environment is already running.";
-"这个环境的 sing-box 没有在运行。" = "sing-box for this environment is not running.";
 "这个网站已经在个人收藏里了" = "This site is already in Favorites";
-"这些代理仍将它用作前置：%@。请先更换前置连接。" = "These proxies still use it as their upstream: %@. Change their upstream first.";
 "这些环境仍在使用此代理：%@。请先在环境中更换出站。" = "These profiles still use this proxy: %@. Change their outbound first.";
-"这些环境绑定了它的节点：%@。先在环境里换掉出站再删除。" = "These profiles use its nodes: %@. Switch their outbound first, then delete.";
 "这是临时无痕环境，关闭后所有网站数据将立即销毁。" = "This is an ephemeral private environment. All site data is destroyed as soon as you close it.";
 "进入全屏幕" = "Enter Full Screen";
 "进程池配置回读一致" = "Process pool configuration readback verified";
@@ -768,14 +642,8 @@
 "退出码 %lld" = "exit code %lld";
 "退格键不后退" = "Backspace does not navigate back";
 "选择代理" = "Choose Proxy";
-"选择前置代理" = "Choose Upstream Proxy";
-"选择前置节点" = "Choose Upstream Node";
 "选择包含 manifest.json 的扩展目录或 .appex 扩展包" = "Choose an extension folder containing manifest.json or a .appex extension bundle.";
 "选择时区" = "Choose Time Zone";
-"选择环境、代理或订阅" = "Select a Profile, Proxy, or Subscription";
-"选择节点…" = "Choose Node…";
-"选择订阅" = "Choose Subscription";
-"通过前置连接当前出口，任一跳失败都会阻止访问。修改在关联环境下次启动时生效。" = "Connects to this exit through the upstream; if either hop fails, access is blocked. Changes apply the next time a linked environment starts.";
 "通过所选代理访问 Cloudflare HTTPS，最多等待 %lld 秒，不回退直连。结果仅代表此测试站点，不修改代理配置。" = "Tests HTTPS access to Cloudflare through the selected proxy, waiting up to %lld seconds, without falling back to Direct. The result only reflects this test site and doesn't change the proxy settings.";
 "配置保存失败，且原密码未能恢复。请重新设置该代理的认证密码。" = "The configuration couldn't be saved, and the previous password couldn't be restored. Set the proxy's authentication password again.";
 "重做" = "Redo";
@@ -787,9 +655,6 @@
 "重新读取数据" = "Reload Data";
 "重新载入此页面" = "Reload this page";
 "重新载入页面" = "Reload Page";
-"链式代理测试" = "Proxy chain test";
-"链式代理配置无效。" = "Invalid proxy chain configuration.";
-"链式代理需要先解析完整链路，已阻止直接连接出口。" = "The proxy chain must be resolved first; connecting directly to the exit is blocked.";
 "隐私与指纹保护" = "Privacy & Fingerprinting";
 "隐私保护" = "Privacy protection";
 "隐私报告" = "Privacy Report";
@@ -815,15 +680,11 @@
 "；" = "; ";
 "；%@" = "; %@";
 
-"找不到 Mieru。请使用包含 Mieru 的新版 Safarier，或用 SAFARIER_MIERU 指定可执行文件。" = "Mieru was not found. Use a Safarier build that includes Mieru, or set SAFARIER_MIERU to its executable.";
 
-"Mieru 节点参数无效，请检查用户名、密码、传输和多路复用设置。" = "Invalid Mieru node. Check the username, password, transport, and multiplexing settings.";
 
-"Clash 订阅格式错误，或节点参数不完整、不受支持。" = "Invalid Clash subscription, or incomplete or unsupported node options.";
 
 "等待测试" = "Queued";
 
-"订阅「%@」节点「%@」（经 Mieru）" = "Subscription “%@”, node “%@” (via Mieru)";
 
 "正在测试延迟…" = "Testing latency…";
 
@@ -833,11 +694,9 @@
 
 "HTTPS 延迟" = "HTTPS Latency";
 
-"测试前置延迟" = "Test Upstream Latency";
 
 "测试当前列表" = "Test Listed Nodes";
 
-"切换延迟升序或降序，失败节点始终置底。" = "Switch between ascending and descending latency. Failed nodes always stay at the bottom.";
 "延迟从低到高" = "Latency: low to high";
 "延迟从高到低" = "Latency: high to low";
 
@@ -845,15 +704,13 @@
 
 "测试全部延迟" = "Test All Latencies";
 
-"选择 Clash YAML 文件…" = "Choose Clash YAML File…";
 
-"可填写订阅网址、粘贴节点链接或 Clash YAML，也可选择本地文件。Clash 支持 HTTP / HTTPS、SOCKS5、Shadowsocks / SS2022、VMess、Trojan、AnyTLS、VLESS / Reality、Mieru 和 Hysteria2；只导入节点，不应用文件中的路由或 DNS 设置。" = "Enter a subscription URL, paste node links or Clash YAML, or choose a local file. Clash supports HTTP / HTTPS, SOCKS5, Shadowsocks / SS2022, VMess, Trojan, AnyTLS, VLESS / Reality, Mieru, and Hysteria2. Only nodes are imported; routing and DNS settings from the file are not applied.";
 
 "跟随时区" = "Follow Time Zone";
 
 "自动语言按配置的时区匹配；未设置地区时区时跟随系统。自定义语言优先，字体按生效语言过滤。修改后需重启环境。" = "Automatic languages match the configured time zone, or follow the system when no regional time zone is set. Custom languages take priority; fonts are filtered by the effective languages. Restart the profile after changes.";
 
-"跟随代理：每次启动经代理查询出口地区和时区，时区跟随时一并开启引擎层同步。自动语言优先匹配生效时区；查询失败时按节点名称推断，仍无法判断则跟随系统。自定义语言优先。" = "Follow Proxy: looks up the exit region and time zone through the proxy on each launch, and enables engine time zone synchronization when following its time zone. Automatic languages match the effective time zone first. If lookup fails, infer from the node name, then follow the system. Custom languages take priority.";
+"跟随代理：每次启动经代理查询出口地区和时区，时区跟随时一并开启引擎层同步。自动语言优先匹配生效时区；查询失败时按代理名称推断，仍无法判断则跟随系统。自定义语言优先。" = "Follow Proxy: looks up the exit region and time zone through the proxy on each launch, and enables engine time zone synchronization when following its time zone. Automatic languages match the effective time zone first. If lookup fails, infer from the proxy name, then follow the system. Custom languages take priority.";
 
 "请填写语言标签（例如 en-US, en），或改选「跟随时区」。" = "Enter language tags (for example en-US, en), or choose Follow Time Zone.";
 
@@ -917,13 +774,9 @@
 "本机网络（%@）" = "Local Network (%@)";
 "本机网络" = "Local Network";
 "强制使用本机网络" = "Force Local Network";
-"即使电脑开着 Clash 等代理软件或 VPN，这个窗口也直接走本地 Wi-Fi / 网线，不影响其他软件。" = "Even if Clash or a VPN is running on this Mac, this window routes directly over local Wi-Fi or Ethernet without affecting other apps.";
 "如果当前连不上本地网络，窗口会直接停止加载，不会偷偷切回代理软件。切换 Wi-Fi 或网线后，重启本环境即可生效。" = "If the local network is unreachable, pages stop loading instead of falling back to system proxies. Restart this profile after switching between Wi-Fi and Ethernet.";
 "不设置应用内代理；如果电脑开着代理软件或 VPN，这个窗口会跟着电脑一起走。" = "No in-app proxy is configured; if a system proxy or VPN is active on this Mac, this window follows it.";
 "profile create/update 的 --bypass-system-proxy 可在直连模式下强制使用本机网络（绕过系统代理与 TUN），与 --proxy/--sub/--node 互斥；--no-bypass-system-proxy 关闭该选项。" = "Pass --bypass-system-proxy in profile create/update to force local physical network access in direct mode (bypassing system proxies and TUN); mutually exclusive with --proxy/--sub/--node. Use --no-bypass-system-proxy to disable it.";
-"--bypass-system-proxy 不能和 --proxy 或 --sub/--node 同时使用" = "--bypass-system-proxy cannot be used together with --proxy or --sub/--node";
-"--bypass-system-proxy 和 --no-bypass-system-proxy 不能同时使用" = "--bypass-system-proxy and --no-bypass-system-proxy cannot be used together";
-"--bypass-system-proxy 不能和已绑定的代理或节点同时使用，请先传入 --proxy none 或 --node none" = "--bypass-system-proxy cannot be used while a proxy or node is bound; pass --proxy none or --node none first";
 
 /* 浏览器 ⌘D 添加启动页签 */
 "添加到启动页签…" = "Add to Startup Tabs…";
@@ -947,10 +800,7 @@
 "已设为首页启动页签（共 %lld 项）" = "Set as Home Startup Tab (%lld total)";
 "已重新启用启动页签" = "Re-enabled Startup Tab";
 "已撤销更改" = "Change undone";
-"重命名订阅…" = "Rename Subscription…";
 "重命名…" = "Rename…";
-"重命名订阅" = "Rename Subscription";
-"只修改显示名称，订阅链接、已导入的节点和环境绑定保持不变。" = "Only the display name changes. The subscription link, imported nodes and profile bindings stay the same.";
 "已锁定的本机网卡「%@」（%@）当前未连接或已不可用，已中止启动（绝不回退到其他网卡或代理软件）。" = "Pinned local network interface “%@” (%@) is currently disconnected or unavailable. Launch aborted (never falls back to another interface or proxy software).";
 "不允许将本机网络直连锁定到虚拟网卡：%@。" = "Local direct network cannot be pinned to a virtual interface: %@.";
 "本机网络 · %@ (%@) · DNS %@" = "Local Network · %@ (%@) · DNS %@";
@@ -959,7 +809,6 @@
 "本机 · %@ (%@)" = "Local · %@ (%@)";
 "本机 · %@（未连接）" = "Local · %@ (Disconnected)";
 "锁定的本机物理网卡配置无效，请重新选择出网网卡。" = "The pinned local physical network interface is invalid. Please select an outbound interface again.";
-"即使电脑开着 Clash 等代理软件或 VPN，这个窗口也直接走指定物理网卡，不影响其他软件。" = "Even if Clash, another proxy app, or a VPN is running on this Mac, this window routes directly through the chosen physical interface without affecting other apps.";
 "已锁定经 %@（%@）直连；若该网络断开，窗口会直接停止加载，绝不回退到其他网卡或代理软件。切网后重启本环境生效。" = "Pinned to route directly via %@ (%@). If this network disconnects, pages stop loading immediately and never fall back to another interface or proxy app. Restart this profile after changing networks.";
 "支持启动前实时 DNS 探活兜底并自动放行本机 localhost。若目标网络断开，窗口将严格停止加载，绝不回退到代理软件；切网后重启环境生效。" = "Probes candidate DNS servers before launch and automatically allows localhost loopback. If the target network disconnects, pages stop loading and never fall back to proxy apps. Restart this profile after changing networks.";
 "自动（当前主网：%@ · %@）" = "Automatic (Primary: %@ · %@)";
@@ -989,17 +838,12 @@
 "当前找不到可用的物理网络接口" = "No available physical network interface found";
 "启动时将严格拦截，绝不会偷偷切回主网或代理软件。请先连接目标网络后点击右侧刷新按钮。" = "Launch will be strictly blocked and will never fall back to the primary network or proxy apps. Connect the target network and click Refresh.";
 "请先连接 Wi-Fi 或有线网卡，再点击右侧刷新按钮重试。" = "Connect Wi-Fi or Ethernet first, then click Refresh to try again.";
-"检测到本机运行虚拟隧道（如 Clash TUN），网页 WebRTC 的 UDP 流量默认不走代理；建议关闭 WebRTC 防止出口分裂。" = "An active virtual tunnel (such as Clash TUN) was detected. WebRTC UDP traffic bypasses browser proxies by default; disable WebRTC to prevent split egress.";
 "一键关闭 WebRTC" = "Disable WebRTC";
 "当前快照：所选网卡离线，点击启动将实时复检" = "Last snapshot: selected interface offline (will re-check on launch)";
-"--local-interface 不能为空，请传入 auto、none、物理接口名（如 en0）、展示名或网络服务 ID" = "--local-interface cannot be empty; pass auto, none, a physical interface name (e.g. en0), display name, or network service ID";
 "找到多个接口名为「%@」的物理网络服务，请改用网络服务 ID 指定。" = "Multiple physical network services use interface “%@”; specify the network service ID instead.";
 "找到多个名为「%@」的物理网络服务，请改用接口名或服务 ID 指定：%@" = "Multiple physical network services are named “%@”; specify an interface name or service ID instead: %@";
 "找不到匹配的物理网卡「%@」，当前系统未检测到可选物理网络服务。" = "No matching physical interface “%@” found; no physical network services were detected on this Mac.";
 "找不到匹配的物理网卡「%@」，当前可选：%@" = "No matching physical interface “%@” found. Available: %@";
-"--local-interface 需要配合 --bypass-system-proxy 使用" = "--local-interface requires --bypass-system-proxy";
-"--bypass-system-proxy 与 --local-interface 不能和 --proxy 或 --sub/--node 同时使用" = "--bypass-system-proxy and --local-interface cannot be combined with --proxy or --sub/--node";
-"--local-interface 不能和 --no-bypass-system-proxy 同时使用" = "--local-interface cannot be combined with --no-bypass-system-proxy";
 "profile create/update 的 --local-interface 配合 --bypass-system-proxy 锁定出网物理网卡（支持服务 ID、BSD 接口名如 en0 或展示名如 Wi-Fi；传 auto 或 none 切回自动主网）。" = "--local-interface in profile create/update pins the physical outbound interface when --bypass-system-proxy is enabled (accepts service ID, BSD interface name such as en0, or display name such as Wi-Fi; pass auto or none to return to automatic primary selection).";
 "在 Safari 中打开（Apple Pay）…" = "Open in Safari (Apple Pay)…";
 "在系统 Safari 中打开当前页面？" = "Open this page in system Safari?";
@@ -1043,7 +887,6 @@
 "这些功能会绕过代理，但没能关掉：%@" = "These features bypass the proxy and could not be turned off: %@";
 "已关闭会绕过代理的功能：%@" = "Turned off features that bypass the proxy: %@";
 "本机引擎没有：%@" = "Not present in this engine: %@";
-"--allow-local-network 和 --no-allow-local-network 不能同时使用" = "--allow-local-network and --no-allow-local-network cannot be used together";
 "profile create/update 的 --allow-local-network 允许公网网页和扩展访问本机、局域网地址（默认拦截，防止端口扫描）；--no-allow-local-network 恢复拦截。" = "Pass --allow-local-network in profile create/update to let public websites and extensions reach this Mac and local network addresses (blocked by default to prevent port scanning); --no-allow-local-network blocks them again.";
 "允许网站访问本地网络" = "Allow Websites to Access the Local Network";
 "关闭时，网站和扩展不能请求本机和局域网地址，防止扫描端口、探测局域网设备；直接打开局域网地址不受影响。修改后重启环境生效。" = "When off, websites and extensions cannot send requests to this Mac or local network addresses, which stops port scans and local device probing. Opening a local address directly still works. Restart the profile to apply changes.";
@@ -1186,12 +1029,10 @@
 "请求访问网站：%@" = "Requested website access: %@";
 "指定网址" = "Specified URLs";
 "请求匹配网站范围：%@" = "Requested match patterns: %@";
-"--all 和 --profile 不能同时使用" = "--all and --profile cannot be used together";
-"--lines 必须是 1 到 2000 之间的整数" = "--lines must be an integer between 1 and 2000";
 "已热重载 %lld 个油猴脚本与扩展并刷新当前页面。" = "Hot-reloaded %lld userscript(s) and extensions, and refreshed the page.";
 "搜索环境、账号或备注" = "Search profiles, accounts, or notes";
 "没有与「%@」匹配的环境" = "No profiles match “%@”";
-"可以搜索名称、备注、代理、节点、订阅和网址；中文也可以输入拼音或首字母。" = "You can search names, notes, proxies, nodes, subscriptions and URLs. Chinese text is also found by pinyin or its initials.";
+"可以搜索名称、备注、代理、容器网络和网址；中文也可以输入拼音或首字母。" = "You can search names, notes, proxies, container networks and URLs. Chinese text is also found by pinyin or its initials.";
 "已原地更新油猴脚本 %@（%@ → %@，%@）" = "Updated userscript %@ (%@ → %@, %@)";
 "已原地更新油猴脚本 %@ %@（%@）" = "Updated userscript %@ %@ (%@)";
 "此次原地更新影响 %lld 个已启用环境：%@" = "This in-place update affects %lld enabled profiles: %@";
@@ -1256,3 +1097,13 @@
 "跟随出口 IP：每次启动查询网页实际使用的网络出口（例如系统级 VPN 或系统代理）的地区和时区，时区跟随时一并开启引擎层同步。自动语言优先匹配生效时区；查询失败时跟随系统。自定义语言优先。" = "Follow Exit IP: looks up the region and time zone of the exit that the pages really use (for example a system-wide VPN or the system proxy) on each launch, and enables engine time zone synchronization when following its time zone. Automatic languages match the effective time zone first. If lookup fails, follow the system. Custom languages take priority.";
 "语言和时区跟随出口 IP" = "Language and time zone follow the exit IP";
 "（跟随出口 IP）" = " (follows exit IP)";
+"请通过 MCP 启动此环境。" = "Start this profile through MCP.";
+"请重新选择出站方式。" = "Select an outbound route again.";
+"请选择容器网络。" = "Choose a container network.";
+"代理由 MCP 控制器分配，请通过 MCP 启动此环境。" = "The MCP controller assigns the proxy. Start this profile through MCP.";
+"使用本机系统网络设置。" = "Use this Mac’s network settings.";
+"临时容器随环境启停。代理不可用时停止加载。" = "The temporary container runs while this profile is open. Loading stops if the proxy fails.";
+"请重新配置代理。" = "Reconfigure the proxy.";
+"容器网络" = "Container network";
+"未找到可用的容器网络。" = "No container networks available.";
+"选择环境或代理" = "Select a profile or proxy";

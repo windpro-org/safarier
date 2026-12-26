@@ -32,10 +32,10 @@ final class StartupTabsTests: XCTestCase {
     }
 
     func testRepeatedRunnerURLsKeepFirstURLAsHomeAndPreserveAllArguments() throws {
-        let args = ["run", "--profile", id.uuidString, "--url", "https://example.com/first", "--url", "https://example.com/second"]
-        let spec = try RunnerLaunchSpec.parse(args)
+        let urls = ["https://example.com/first", "https://example.com/second"].compactMap(URL.init(string:))
+        let spec = RunnerLaunchSpec(profileID: id, startURLs: urls)
         XCTAssertEqual(spec.startURL?.absoluteString, "https://example.com/first")
-        XCTAssertEqual(spec.arguments(), args)
+        XCTAssertEqual(spec.startURLs, urls)
     }
 
     func testLegacyURLMigratesWithStableIdentityAndRoundTrips() throws {
@@ -93,7 +93,8 @@ final class StartupTabsTests: XCTestCase {
         let urls = [URL(string: "https://example.com/1")!, URL(string: "https://example.com/2")!]
         let spec = RunnerLaunchSpec(profileID: id, background: true, startURLs: urls)
         let updated = RunnerLaunchSpec.replacingAppleLanguages(["en-US"], in: spec.arguments())
-        let parsed = try RunnerLaunchSpec.parse(updated)
+        XCTAssertEqual(updated.first, "-AppleLanguages")
+        let parsed = try RunnerLaunchSpec.fromEnvironment(["SAFARIER_RUNNER": try JSONEncoder().encode(spec).base64EncodedString()])
         XCTAssertEqual(parsed.startURLs, urls)
         XCTAssertTrue(parsed.background)
     }

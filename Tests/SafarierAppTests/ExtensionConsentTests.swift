@@ -23,7 +23,6 @@ final class ExtensionConsentTests: XCTestCase {
     override func tearDown() async throws {
         let persistent = sessions.filter { !$0.isPrivate }.map(\.profile.id)
         for session in sessions {
-            session.stopAgentBridge()
             for controller in session.openControllers {
                 if let sheet = controller.window.attachedSheet { controller.window.endSheet(sheet) }
                 controller.window.close()

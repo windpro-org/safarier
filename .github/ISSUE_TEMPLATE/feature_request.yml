@@ -31,10 +31,10 @@ body:
       label: Area / 属于哪个层面
       options:
         - Browser UI & Safari shortcuts / 浏览器交互与 Safari 快捷键
-        - Subscriptions & proxy protocols / 订阅与代理协议
+        - Networking / 网络
         - Device & region simulation / 机型与环境模拟（屏幕、语言、时区）
         - Native Engine Bridge capabilities / 原生引擎桥接层能力
-        - Manager & CLI / 管理器与命令行
+        - Manager & MCP / 管理器与 MCP
         - Other / 其它
     validations:
       required: true

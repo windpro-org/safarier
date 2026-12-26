@@ -71,17 +71,9 @@ struct ProfileDetailHeader: View {
                     Label("启动浏览器", systemImage: "play.fill")
                         .frame(minWidth: 150)
                 }
-                .disabled(editor.hasChanges || editor.isSaving)
+                .disabled(profile.isManaged || profile.needsNetworkSelection || editor.hasChanges || editor.isSaving)
                 .buttonStyle(.borderedProminent)
                 .controlSize(.extraLarge)
-                if !editor.hasChanges, !model.isRefreshingLocalNetworks, !model.isLocalDirectTargetAvailable(for: profile) {
-                    Text("当前快照：所选网卡离线，点击启动将实时复检")
-                        .font(.caption2)
-                        .foregroundStyle(.red)
-                        .multilineTextAlignment(.trailing)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: 220, alignment: .trailing)
-                }
             }
         case .starting:
             Button {} label: {

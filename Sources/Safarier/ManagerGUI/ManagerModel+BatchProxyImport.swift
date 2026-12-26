@@ -46,14 +46,12 @@ extension ManagerModel {
         let host: String
         let port: Int
         let username: String?
-        let upstream: ProxyUpstream?
 
         init(_ proxy: ProxySettings) {
             kind = proxy.kind
             host = proxy.host.withoutIPv6Brackets.lowercased()
             port = proxy.port
             username = proxy.username
-            upstream = proxy.upstream
         }
     }
 
@@ -182,8 +180,7 @@ extension ManagerModel {
                     kind: item.proxy.kind,
                     host: host,
                     port: item.proxy.port,
-                    username: username,
-                    upstream: item.proxy.upstream
+                    username: username
                 )
                 try candidate.validate()
                 guard seen.insert(Connection(identity: ProxyIdentity(candidate), password: username == nil ? nil : item.password)).inserted else {
@@ -256,7 +253,7 @@ extension ManagerModel {
                 for (candidate, resolvedName) in zip(fresh, resolvedNames) {
                     var proxy = candidate.proxy
                     proxy.name = resolvedName
-                    _ = try workspace.validateProxyChain(proxy, among: workingRecords)
+                    try proxy.validate()
                     workingRecords.append(proxy)
                     ready.append(proxy)
                     importedIndices.append(candidate.index)

@@ -5,6 +5,19 @@ import SafarierCore
 
 final class ProxyConfigurationBuilderTests: XCTestCase {
     @MainActor
+    func testAllProxyRoutesDisableFailover() throws {
+        for kind in ProxyKind.allCases {
+            let settings = ProxySettings(name: "P", kind: kind, host: "127.0.0.1", port: 1080)
+            let store = WKWebsiteDataStore.nonPersistent()
+            let config = URLSessionConfiguration.ephemeral
+            try ProxyConfigurationBuilder.apply(settings, password: nil, to: store)
+            try ProxyConfigurationBuilder.apply(settings, password: nil, to: config)
+            XCTAssertFalse(try XCTUnwrap(store.proxyConfigurations.first).allowFailover)
+            XCTAssertFalse(try XCTUnwrap(config.proxyConfigurations.first).allowFailover)
+        }
+    }
+
+    @MainActor
     func testPortZeroThrowsInvalid() {
         let settings = ProxySettings(name: "P", kind: .socks5, host: "1.2.3.4", port: 0)
         XCTAssertThrowsError(try ProxyConfigurationBuilder.makeConfiguration(for: settings, password: nil)) { error in

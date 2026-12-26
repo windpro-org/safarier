@@ -70,6 +70,7 @@ final class BrowserWindowController: NSObject, NSWindowDelegate, NSToolbarDelega
         var mayBeReplaced: Bool { matched && !started }
     }
     private var pendingLoad: PendingLoad?
+    var managedNavigation: WKNavigation? { pendingLoad?.navigation }
     /// A load that the user stopped or the page replaced. If that happens before the new page has started, WebKit may never
     /// take the load back: `webView.url` keeps the address that was not reached and `isLoading` stays true. `url` is what
     /// WebKit reported at that moment; as long as it still does, the tab shows `pageURL`, the address of the page that is
@@ -85,6 +86,7 @@ final class BrowserWindowController: NSObject, NSWindowDelegate, NSToolbarDelega
     private var inspectorDismissedStartPage = false
     /// 脱敏的导航诊断（「开发 → 拷贝环境诊断摘要」用）。只有状态码、次数和错误码，不记网址、Cookie、账号。
     private(set) var navigationDiagnostics = NavigationDiagnostics()
+    private(set) var managedResponse: HTTPURLResponse?
     /// ⌘Y 的历史记录视图，第一次显示时才建。
     private(set) var historyPage: HistoryPageView?
     /// 当前标签正显示历史记录（盖在网页上，下面的网页保留）。
@@ -344,7 +346,7 @@ final class BrowserWindowController: NSObject, NSWindowDelegate, NSToolbarDelega
 
     /// 返回 false 表示本地网络拦截没让打开（网页、扩展要去本地地址）：不调 `webView.load`，连接不会发起。
     @discardableResult
-    func load(_ url: URL?, initiator: BrowserSession.NavigationInitiator = .browser) -> Bool {
+    func load(_ url: URL?, initiator: BrowserSession.NavigationInitiator = .browser, referer: String? = nil) -> Bool {
         // A refused load changes nothing in this tab: a restored tab keeps the address it still has to load.
         if let url, !allowsLoad(url, initiator: initiator) {
             updateState()
@@ -358,7 +360,9 @@ final class BrowserWindowController: NSObject, NSWindowDelegate, NSToolbarDelega
             if window.isKeyWindow { focusAddressIfWanted() }
             return true
         }
-        start(URLRequest(url: url), url: url, initiator: initiator)
+        var request = URLRequest(url: url)
+        if let referer { request.setValue(referer, forHTTPHeaderField: "Referer") }
+        start(request, url: url, initiator: initiator)
         return true
     }
 
@@ -1407,7 +1411,7 @@ final class BrowserWindowController: NSObject, NSWindowDelegate, NSToolbarDelega
         }
     }
 
-    /// 用户关窗口 / 标签（红叉、⌘W、标签栏上的 ×）。代码直接调 close() 不经过这里（Agent、测试）。
+    /// 用户关窗口 / 标签（红叉、⌘W、标签栏上的 ×）。代码直接调 close() 不经过这里（例如关闭受管标签页）。
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         session.syncTabGroupMembers(for: window)
         return shouldClose(fromCloseButton: Self.isCloseButtonClick(NSApp.currentEvent, in: window))
@@ -1647,6 +1651,7 @@ final class BrowserWindowController: NSObject, NSWindowDelegate, NSToolbarDelega
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
         if navigationResponse.isForMainFrame {
+            if session.playwright != nil { managedResponse = navigationResponse.response as? HTTPURLResponse }
             navigationDiagnostics.lastMainFrameStatusCode = (navigationResponse.response as? HTTPURLResponse)?.statusCode
         }
         // The page that opens now starts with what earlier pages stored.
@@ -1711,6 +1716,7 @@ final class BrowserWindowController: NSObject, NSWindowDelegate, NSToolbarDelega
             stoppedLoad = nil
             loadStateChanged()
         }
+        managedResponse = nil
         navigationDiagnostics.lastMainFrameStatusCode = nil
         navigationDiagnostics.redirectCount = 0
     }
@@ -1728,6 +1734,8 @@ final class BrowserWindowController: NSObject, NSWindowDelegate, NSToolbarDelega
         if let failedURL, webView.url != failedURL { self.failedURL = nil }
         stoppedLoad = nil
         committedURL = webView.url
+        session.playwright?.navigated(self)
+        session.playwright?.complete(navigation, committed: true)
         committedScriptGeneration = session.userScriptReloadGeneration
         // WebKit reports the commit before any script of the new page runs, so this only ends the old page's requests.
         session.userScriptRuntime?.cancelRequests(in: webView)
@@ -1738,6 +1746,8 @@ final class BrowserWindowController: NSObject, NSWindowDelegate, NSToolbarDelega
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         pendingNavigationURL = nil
+        session.playwright?.loaded(self)
+        session.playwright?.complete(navigation)
         // 出错页不记（failedURL 指着它）；起始页、about: 等由历史记录自己过滤掉。
         if failedURL == nil, let url = webView.url { session.history.recordVisit(url, title: webView.title) }
     }
@@ -1745,10 +1755,12 @@ final class BrowserWindowController: NSObject, NSWindowDelegate, NSToolbarDelega
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         // 只认自己的那次：新载入打断旧导航时，旧导航的失败回调可能晚于新载入到达。
         if pendingLoad?.navigation === navigation { pendingLoad = nil }
+        session.playwright?.complete(navigation, error: error)
         showErrorPage(error, provisional: true)
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        session.playwright?.complete(navigation, error: error)
         showErrorPage(error, provisional: false)
     }
 

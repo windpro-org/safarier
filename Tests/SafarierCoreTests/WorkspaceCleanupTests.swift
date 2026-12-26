@@ -1,7 +1,6 @@
 import XCTest
 @testable import SafarierCore
 
-/// 删除环境之后清掉它留下的 Runner 日志、锁文件和 sing-box 配置（含节点凭据），别的环境的文件不碰。
 final class WorkspaceCleanupTests: XCTestCase {
     func testRemoveRunnerArtifactsOnlyTouchesThatProfile() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("ws-clean-\(UUID().uuidString)", isDirectory: true)
@@ -12,8 +11,7 @@ final class WorkspaceCleanupTests: XCTestCase {
             [
                 workspace.runnerLogURL(for: id),
                 workspace.locksDirectory.appendingPathComponent("\(id.uuidString).lock"),
-                workspace.singboxDirectory.appendingPathComponent("\(id.uuidString).json"),
-                workspace.singboxDirectory.appendingPathComponent("\(id.uuidString).pid"),
+                workspace.historyURL(for: id),
             ]
         }
         for url in files(target) + files(other) {

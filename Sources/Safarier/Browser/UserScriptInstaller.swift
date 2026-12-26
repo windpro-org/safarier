@@ -55,25 +55,16 @@ extension BrowserWindowController {
     /// Enables an imported script and reloads it wherever it already runs.
     func finishUserScriptImport(_ result: UserScriptImportResult, enable: UserScriptPrompts.InstallAnswer) throws {
         let workspace = session.workspace, own = session.profile.id
-        var affected = result.affectedProfileIDs
         switch enable {
         case .thisEnvironment:
             try workspace.enableUserScript(result.record.id, for: own)
         case .allEnvironments:
             try workspace.setUserScriptGlobal(result.record.id, enabled: true)
-            affected.formUnion(workspace.affectedProfileIDs(for: try workspace.resolveUserScript(result.record.id.uuidString)))
         case .cancel:
             break
         }
         _ = session.reloadUserScripts()
         session.onProfilesDidChange(ProfilesSyncNotification.workspaceScope(for: workspace.root))
-        let others = affected.filter { $0 != own }
-        guard !others.isEmpty else { return }
-        Task.detached(priority: .userInitiated) {
-            for id in others where workspace.isRunning(id) {
-                _ = try? AgentIPCClient.send(AgentRequest(action: .reloadScripts), to: workspace.agentSocketURL(for: id), timeout: 3)
-            }
-        }
     }
 
     /// Looks for new versions of this environment's scripts, asks about each, and returns what happened in one line.

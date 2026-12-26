@@ -12,7 +12,7 @@ By default, each environment blocks requests from websites and extensions to:
 
 The rules are a native WebKit content rule list, not an injected script. They cover every request type: fetch, WebSocket, images, frames, workers, pings, pop-up windows and extension background pages. A blocked request fails immediately, the same way for every port.
 
-Opening a local address yourself still works. This covers addresses you open from the address bar, history, startup tabs or the agent, and redirects that stay on the same address (for example a router's `/` → `/login`, or `http://` → `https://` on the default ports). When you open an address yourself, or open a link in a new tab, a redirect to a different local address is blocked.
+Opening a local address yourself still works. This covers addresses you open from the address bar, history, startup tabs or MCP, and redirects that stay on the same address (for example a router's `/` → `/login`, or `http://` → `https://` on the default ports). When you open an address yourself, or open a link in a new tab, a redirect to a different local address is blocked.
 
 Once a local page is open, it can make its own requests and follow links to other local addresses. Back, forward and reload also work, and local files are allowed.
 
@@ -33,7 +33,7 @@ In an environment that connects directly, Safarier also resolves the name first 
 
 ## Turning it off
 
-Turn on **Allow Websites to Access the Local Network** under **Privacy & Fingerprint Protection** in the environment editor. You can also run `safarier profile update PROFILE_ID --allow-local-network`. Use `--no-allow-local-network` to block again. Restart the environment to apply the change.
+Turn on **Allow Websites to Access the Local Network** under **Privacy & Fingerprint Protection** in the environment editor. Restart the environment to apply the change.
 
 The start page's privacy report lists **Local network blocking** when the rules are on. The Runner log reports the `localNetworkGuard` capability. If the rules cannot be loaded, the environment does not start.
 
@@ -41,7 +41,7 @@ The start page's privacy report lists **Local network blocking** when the rules 
 
 - The rules match the host in the URL. A web page or extension can use a public domain that resolves to a local address, such as `127.0.0.1.nip.io`. It is not blocked by name:
   - In a direct environment, it connects locally.
-  - With a remote proxy or a subscription node, the proxy resolves the name on its own side, so it cannot reach this Mac.
-  - With a proxy running on this Mac, such as Clash, that proxy's own routing decides.
+  - With a remote proxy, the proxy resolves the name on its own side, so it cannot reach this Mac.
+  - With a proxy running on this Mac, that proxy's own routing decides.
 - A public address that redirects to a local one is blocked, even when you opened it yourself. Sign-ins that return to an app on this Mac (an OAuth callback to `http://127.0.0.1:…`) need local network access allowed for that environment.
-- WebRTC is not covered. Environments with a proxy or node turn WebRTC off by default.
+- WebRTC is not covered. Environments with a proxy turn WebRTC off by default.

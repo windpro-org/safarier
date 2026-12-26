@@ -10,7 +10,7 @@ public struct ProxyGeoResult: Equatable, Sendable {
     public enum Source: Equatable, Sendable {
         /// 经代理请求 GeoIP 接口得到（参数是接口地址）。
         case lookup(String)
-        /// 探测失败时按节点名 / 代理名里的国家线索推断。
+        /// 探测失败时按代理名里的国家线索推断。
         case nameHint
     }
 
@@ -61,7 +61,7 @@ public struct ProxyGeoResult: Equatable, Sendable {
 /// 配置了代理的环境：探测一律经代理（`resolve`，socks5h 让 DNS 也在代理那端解析），不会退回直连。
 /// 直连环境（`resolveDirect`）：和它的网页一样走系统的路由和系统代理设置，跟上系统级 VPN 的出口。
 /// 依次请求 ipwho.is、api.ip.sb、Cloudflare trace，每个最多 `timeout` 秒，有一个成功就停。
-/// 都失败时按节点名里的国家线索（国旗、国家/城市名、两字母代码）推断；还不行返回 nil，调用方沿用系统设置。
+/// 都失败时按代理名里的国家线索（国旗、国家/城市名、两字母代码）推断；还不行返回 nil，调用方沿用系统设置。
 public enum ProxyGeoResolver {
     public enum EndpointKind: Sendable { case ipwhois, ipsb, cloudflareTrace }
 
@@ -102,7 +102,7 @@ public enum ProxyGeoResolver {
     public typealias DirectFetch = @Sendable (_ url: String, _ timeout: TimeInterval) -> String?
 
     /// 直连环境的出口探测。只给出站为「直连」的环境用；配置了代理的环境永远走 `resolve`，不会退回直连探测。
-    /// 没有节点名可推断：全部失败返回 nil，调用方沿用系统设置。
+    /// 没有代理名可推断：全部失败返回 nil，调用方沿用系统设置。
     public static func resolveDirect(timeout: TimeInterval = 4, fetch: DirectFetch = systemFetch) -> ProxyGeoResult? {
         for endpoint in endpoints {
             guard let body = fetch(endpoint.url, timeout),
@@ -183,17 +183,17 @@ public enum ProxyGeoResolver {
 
     static let nameCodes: Set<String> = ["US", "USA", "JP", "SG", "TH", "HK", "TW", "KR", "UK", "GB", "DE", "FR", "AU", "CA", "NL", "MY", "VN", "PH", "ID", "RU", "TR", "BR", "IT", "ES", "MO", "AE", "LA", "NYC", "SJC", "LAX"]
 
-    /// 中转节点名里的箭头（`入口 → 落地`）：真正的出口是最后一段。
+    /// 中转代理名里的箭头（`入口 → 落地`）：真正的出口是最后一段。
     static let relayArrows = ["→", "➜", "➡️", "➡", "->", "=>", "»"]
     /// 名字里写了这些地区时，「中国 / China」只是前缀（「中国香港」「中国台湾」），不算中国大陆。
     static let specialRegionMarkers = ["香港", "台湾", "台灣", "臺灣", "澳门", "澳門", "Hong Kong", "HongKong", "Taiwan", "Macau", "Macao"]
-    /// 节点名里常见的机场三字码 → 国家。
+    /// 代理名里常见的机场三字码 → 国家。
     static let airportCodes: [String: String] = [
         "HKG": "HK", "SIN": "SG", "NRT": "JP", "KIX": "JP", "ICN": "KR", "TPE": "TW",
         "BKK": "TH", "LHR": "GB", "FRA": "DE", "AMS": "NL", "SFO": "US", "SEA": "US",
     ]
 
-    /// 推断节点名里的国家。中转线路（带箭头）先看最后一段（落地），看不出来再看整个名字。
+    /// 推断代理名里的国家。中转线路（带箭头）先看最后一段（落地），看不出来再看整个名字。
     public static func inferCountry(from text: String) -> String? {
         if let arrow = relayArrows.compactMap({ text.range(of: $0, options: .backwards) }).max(by: { $0.lowerBound < $1.lowerBound }),
            let landing = inferCountryIgnoringRelay(from: String(text[arrow.upperBound...])) {

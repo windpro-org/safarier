@@ -1,10 +1,10 @@
 # WebRTC and proxies
 
-WebRTC (calls, screen sharing and data channels between browsers) is off by default in environments with a proxy or node. The system WebKit cannot send it through a proxy, so leaving it on shows websites your real address. This page records how that was measured and what a real solution needs.
+WebRTC (calls, screen sharing and data channels between browsers) is off by default in environments with a proxy. The system WebKit cannot send it through a proxy, so leaving it on shows websites your real address. This page records how that was measured and what a real solution needs.
 
 ## What happens when it is on
 
-Turn off **Disable WebRTC** in the environment editor, or pass `--spi` without `webrtc`, and a website can read your real public address with a few lines of script, whatever proxy the environment uses. The page needs no permission for that. Use this only in environments where the address does not matter.
+Turn off **Disable WebRTC** in the environment editor, and a website can read your real public address with a few lines of script, whatever proxy the environment uses. The page needs no permission for that. Use this only in environments where the address does not matter.
 
 If WebRTC should be off and Safarier cannot turn it off on some future version of WebKit, a proxied environment refuses to start instead of opening pages with the leak.
 

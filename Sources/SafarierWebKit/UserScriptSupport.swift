@@ -92,6 +92,7 @@ public final class UserScriptRuntime: NSObject {
     private let sessionDelegate = UserScriptSessionDelegate()
     private let allowsLocalNetwork: Bool
     private let usesProxy: Bool
+    private let followsSystemProxy: Bool
     private var activeBindings: [UUID: ScriptBinding] = [:]
 
     /// A script with everything it needs to run, ready to be put into pages.
@@ -200,7 +201,7 @@ public final class UserScriptRuntime: NSObject {
     /// More open questions than this from one script are not questions any more.
     private static let maximumQuestions = 20
 
-    public init(
+    public convenience init(
         profileID: UUID,
         workspace: SafarierWorkspace,
         userContentController: WKUserContentController,
@@ -209,6 +210,17 @@ public final class UserScriptRuntime: NSObject {
         allowsLocalNetwork: Bool = false,
         configuration: WKWebViewConfiguration? = nil
     ) throws {
+        try self.init(profileID: profileID, workspace: workspace, userContentController: userContentController,
+                      proxy: proxy, proxyPassword: proxyPassword, allowsLocalNetwork: allowsLocalNetwork,
+                      configuration: configuration, followsSystemProxy: true)
+    }
+
+    init(
+        profileID: UUID, workspace: SafarierWorkspace, userContentController: WKUserContentController,
+        proxy: ProxySettings? = nil, proxyPassword: String? = nil, allowsLocalNetwork: Bool,
+        configuration: WKWebViewConfiguration?, followsSystemProxy: Bool
+    ) throws {
+        self.followsSystemProxy = followsSystemProxy
         self.configuration = configuration
         self.profileID = profileID
         self.workspace = workspace
@@ -217,7 +229,7 @@ public final class UserScriptRuntime: NSObject {
         self.connectStore = UserScriptConnectStore(baseDirectory: workspace.userScriptStorageDirectory)
         self.allowsLocalNetwork = allowsLocalNetwork
         self.usesProxy = proxy != nil
-        self.urlSession = try Self.makeURLSession(proxy: proxy, password: proxyPassword, delegate: sessionDelegate)
+        self.urlSession = try Self.makeURLSession(proxy: proxy, password: proxyPassword, delegate: sessionDelegate, followsSystemProxy: followsSystemProxy)
         super.init()
     }
 
@@ -226,8 +238,9 @@ public final class UserScriptRuntime: NSObject {
         urlSession.invalidateAndCancel()
     }
 
-    private static func makeURLSession(proxy: ProxySettings?, password: String?, delegate: URLSessionDelegate) throws -> URLSession {
+    private static func makeURLSession(proxy: ProxySettings?, password: String?, delegate: URLSessionDelegate, followsSystemProxy: Bool) throws -> URLSession {
         let config = URLSessionConfiguration.ephemeral
+        if !followsSystemProxy { config.connectionProxyDictionary = [:] }
         config.httpCookieAcceptPolicy = .never
         config.httpShouldSetCookies = false
         try ProxyConfigurationBuilder.apply(proxy, password: password, to: config)
@@ -738,6 +751,7 @@ public final class UserScriptRuntime: NSObject {
         let localHosts = active.localHosts
         // The name may resolve to another address by the time the connection is made; the address that really answered
         // decides. A proxy resolves names itself, and its own address says nothing about the site.
+        let followsSystemProxy = self.followsSystemProxy
         let checksAddress = !allowsLocalNetwork && !usesProxy
         let result = await withCheckedContinuation { (continuation: CheckedContinuation<Result<UserScriptTransfer.Answer, any Error>, Never>) in
             let task = urlSession.dataTask(with: request)
@@ -746,7 +760,7 @@ public final class UserScriptRuntime: NSObject {
                 accepts: { address, url in
                     guard checksAddress, LocalNetworkGuard.isLocal(host: address) else { return true }
                     guard let url else { return false }
-                    return localHosts.contains(url) || UserScriptRequestPolicy.usesSystemProxy(url)
+                    return localHosts.contains(url) || (followsSystemProxy && UserScriptRequestPolicy.usesSystemProxy(url))
                 },
                 redirect: { [weak self] response, next in
                     await self?.follow(next, from: response, for: active) ?? .failure(.cancelled)
@@ -825,7 +839,7 @@ public final class UserScriptRuntime: NSObject {
         if !allowsLocalNetwork {
             isLocal = LocalNetworkGuard.isLocal(host: host)
             // Behind a proxy the name must not be resolved here: that would show the site to the local resolver.
-            if !isLocal, !usesProxy, !UserScriptHost.isAddress(host), !UserScriptRequestPolicy.usesSystemProxy(url) {
+            if !isLocal, !usesProxy, !UserScriptHost.isAddress(host), !(followsSystemProxy && UserScriptRequestPolicy.usesSystemProxy(url)) {
                 isLocal = await resolveHost(host).contains { LocalNetworkGuard.isLocal(host: $0) }
             }
         }

@@ -40,7 +40,7 @@ final class WorkspaceLaunchTests: XCTestCase {
 
         XCTAssertEqual(pid, 777)
         let call = try XCTUnwrap(spawner.calls.first)
-        let spec = try RunnerLaunchSpec.parse(call.arguments, environment: call.environment)
+        let spec = try RunnerLaunchSpec.fromEnvironment(call.environment)
         XCTAssertEqual(spec, workspace.runnerSpec(for: profile))
         XCTAssertEqual(spec.startURL, profile.startURL)
         XCTAssertEqual(spec.languages, ["en-US", "en"])
@@ -54,7 +54,7 @@ final class WorkspaceLaunchTests: XCTestCase {
 
         try workspace.launch(profile, url: URL(string: "https://example.org"), spiOverride: [], launcher: launcher(spawner))
 
-        let spec = try RunnerLaunchSpec.parse(try XCTUnwrap(spawner.calls.first).arguments)
+        let spec = try RunnerLaunchSpec.fromEnvironment(try XCTUnwrap(spawner.calls.first).environment)
         XCTAssertEqual(spec.startURL, URL(string: "https://example.org"))
         XCTAssertEqual(spec.spiOverride, [])
     }
@@ -64,7 +64,7 @@ final class WorkspaceLaunchTests: XCTestCase {
         let spawner = RecordingSpawner()
         try workspace.launch(profile, launcher: launcher(spawner))
         let call = try XCTUnwrap(spawner.calls.first)
-        let spec = try RunnerLaunchSpec.parse(call.arguments, environment: call.environment)
+        let spec = try RunnerLaunchSpec.fromEnvironment(call.environment)
         XCTAssertEqual(spec.languages, ["en-US", "en"])
         XCTAssertEqual(spec.timeZoneIdentifier, "America/New_York")
         XCTAssertTrue(profile.languages.isEmpty, "启动时解析，不改写已保存的自动语言配置")

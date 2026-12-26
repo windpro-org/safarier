@@ -134,8 +134,6 @@ struct SearchMatchReason: View {
         case .name: return L10n.text("名称")
         case .notes: return L10n.text("备注")
         case .proxy: return L10n.text("代理")
-        case .node: return L10n.text("节点")
-        case .subscription: return L10n.text("订阅")
         case .url: return L10n.text("网址")
         }
     }
@@ -145,7 +143,6 @@ struct SearchMatchReason: View {
         case .name: return "textformat"
         case .notes: return "note.text"
         case .proxy: return "network"
-        case .node, .subscription: return "antenna.radiowaves.left.and.right"
         case .url: return "link"
         }
     }
@@ -158,7 +155,7 @@ struct NoSearchResults: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(L10n.text("没有与「%@」匹配的环境", query.trimmingCharacters(in: .whitespacesAndNewlines)))
                 .foregroundStyle(.secondary)
-            Text("可以搜索名称、备注、代理、节点、订阅和网址；中文也可以输入拼音或首字母。")
+            Text("可以搜索名称、备注、代理、容器网络和网址；中文也可以输入拼音或首字母。")
                 .font(.caption)
                 .foregroundStyle(.tertiary)
         }

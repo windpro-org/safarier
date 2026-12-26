@@ -1,7 +1,7 @@
 import Foundation
 
 /// manifest 里的名称和版本。名称写成 `__MSG_key__` 时，按 `default_locale` 的 `messages.json` 换成实际文字，
-/// 和语言设置无关，同一个扩展在命令行和管理器里始终是同一个名字。
+/// 和语言设置无关，同一个扩展在浏览器和管理器里始终是同一个名字。
 struct ExtensionManifestInfo {
     let name: String
     /// manifest 里写的原始名称；早期版本把它原样记成扩展名称，查重时要认得出来。

@@ -75,7 +75,7 @@ final class ProfileSearchTests: XCTestCase {
         XCTAssertEqual(
             find("amazon", in: [
                 ("d", [Value(.url, "https://amazon.com")]),
-                ("c2", [Value(.subscription, "amazon")]),
+                ("c2", [Value(.proxy, "amazon")]),
                 ("c1", [Value(.proxy, "amazon")]),
                 ("b", [Value(.notes, "old amazon login")]),
                 ("My amazonia", []),

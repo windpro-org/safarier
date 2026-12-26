@@ -71,7 +71,7 @@ final class ProfileTests: XCTestCase {
         XCTAssertEqual(profile.spi, [], "旧记录没有 spi 字段时保持关闭，不因默认值变化而改变已有环境")
         XCTAssertFalse(profile.followProxyLanguages)
         XCTAssertFalse(profile.followProxyTimeZone)
-        XCTAssertFalse(profile.bypassSystemProxy)
+        XCTAssertEqual(profile.outbound, .direct)
         XCTAssertFalse(profile.allowsLocalNetworkAccess, "旧记录也默认拦截本地网络")
     }
 
@@ -130,7 +130,7 @@ final class ProfileTests: XCTestCase {
             followProxyLanguages: true, followProxyTimeZone: false,
             startURL: URL(string: "https://example.com"), notes: "备注",
             spi: [.fingerprintingProtections, .disableWebRTC],
-            subscriptionID: UUID(), nodeName: "🇹🇭 Bangkok 01", deviceModel: "macbook-air-13-m2"
+            deviceModel: "macbook-air-13-m2"
         )
         let copy = original.duplicated(name: "原环境 副本")
         XCTAssertNotEqual(copy.id, original.id)
@@ -145,8 +145,6 @@ final class ProfileTests: XCTestCase {
         XCTAssertEqual(copy.startURL, original.startURL)
         XCTAssertEqual(copy.notes, original.notes)
         XCTAssertEqual(copy.spi, original.spi)
-        XCTAssertEqual(copy.subscriptionID, original.subscriptionID)
-        XCTAssertEqual(copy.nodeName, original.nodeName)
         XCTAssertEqual(copy.deviceModel, original.deviceModel)
     }
 
@@ -165,147 +163,4 @@ final class ProfileTests: XCTestCase {
         XCTAssertEqual(decoded, profile)
     }
 
-    func testBypassSystemProxyRoundTripsClonesAndRejectsConflictingOutbound() throws {
-        let localDirect = Profile(name: "LocalDirect", mode: .persistent, bypassSystemProxy: true)
-        XCTAssertNoThrow(try localDirect.validate())
-        XCTAssertFalse(localDirect.hasOutboundProxy, "本机网络直连不视作远程代理")
-        XCTAssertFalse(localDirect.spi.contains(.disableWebRTC), "直连默认不强制关闭 WebRTC")
-
-        let decoded = try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(localDirect))
-        XCTAssertTrue(decoded.bypassSystemProxy)
-        XCTAssertTrue(decoded.duplicated(name: "LocalDirect 副本").bypassSystemProxy)
-
-        let conflicts: [Profile] = [
-            Profile(name: "WithProxy", mode: .persistent, proxyID: UUID(), bypassSystemProxy: true),
-            Profile(name: "WithSub", mode: .persistent, subscriptionID: UUID(), nodeName: "node", bypassSystemProxy: true),
-            Profile(name: "WithCustom", mode: .persistent, customOutboundJSON: "{\"type\":\"socks\"}", bypassSystemProxy: true),
-        ]
-        for conflict in conflicts {
-            XCTAssertThrowsError(try conflict.validate()) { error in
-                XCTAssertEqual(error as? ProfileValidationError, .conflictingOutbound)
-            }
-        }
-    }
-
-    func testOutboundAtomicSwitchingClearsMutuallyExclusiveFieldsAndReportsSingboxRequirement() throws {
-        var profile = Profile(name: "Switch", mode: .persistent)
-        XCTAssertEqual(profile.outbound, .direct(bypassSystemProxy: false))
-        XCTAssertFalse(profile.requiresSingbox(hasUpstreamProxy: { _ in false }))
-
-        profile.setOutbound(.direct(bypassSystemProxy: true))
-        XCTAssertEqual(profile.outbound, .direct(bypassSystemProxy: true))
-        XCTAssertTrue(profile.requiresSingbox(hasUpstreamProxy: { _ in false }))
-        XCTAssertNoThrow(try profile.validate())
-
-        let proxyID = UUID()
-        profile.setOutbound(.proxy(proxyID))
-        XCTAssertEqual(profile.outbound, .proxy(proxyID))
-        XCTAssertFalse(profile.bypassSystemProxy)
-        XCTAssertFalse(profile.requiresSingbox(hasUpstreamProxy: { _ in false }))
-        XCTAssertTrue(profile.requiresSingbox(hasUpstreamProxy: { $0 == proxyID }))
-        XCTAssertNoThrow(try profile.validate())
-
-        let subID = UUID()
-        profile.setOutbound(.subscriptionNode(subscriptionID: subID, nodeName: "node-1"))
-        XCTAssertEqual(profile.outbound, .subscriptionNode(subscriptionID: subID, nodeName: "node-1"))
-        XCTAssertNil(profile.proxyID)
-        XCTAssertTrue(profile.requiresSingbox(hasUpstreamProxy: { _ in false }))
-        XCTAssertNoThrow(try profile.validate())
-
-        profile.setOutbound(.customSingbox("{\"type\":\"socks\"}"))
-        XCTAssertEqual(profile.outbound, .customSingbox("{\"type\":\"socks\"}"))
-        XCTAssertNil(profile.subscriptionID)
-        XCTAssertNil(profile.nodeName)
-        XCTAssertTrue(profile.requiresSingbox(hasUpstreamProxy: { _ in false }))
-        XCTAssertNoThrow(try profile.validate())
-    }
-
-    func testLocalNetworkInterfacePinBackwardCompatibilityDuplicationAndValidation() throws {
-        // S1：旧版 profiles.json 缺失 bypassSystemProxy / localNetworkInterface 字段时默认 false / nil
-        let legacyJSON = """
-        {
-          "id": "11111111-1111-1111-1111-111111111111",
-          "name": "旧版环境",
-          "mode": "persistent",
-          "createdAt": 0
-        }
-        """
-        let decodedLegacy = try JSONDecoder().decode(Profile.self, from: Data(legacyJSON.utf8))
-        XCTAssertFalse(decodedLegacy.bypassSystemProxy)
-        XCTAssertNil(decodedLegacy.localNetworkInterface)
-        XCTAssertEqual(decodedLegacy.outbound, .direct(bypassSystemProxy: false, localInterface: nil))
-
-        let legacyBypassJSON = """
-        {
-          "id": "22222222-2222-2222-2222-222222222222",
-          "name": "旧版强制本机",
-          "mode": "persistent",
-          "createdAt": 0,
-          "bypassSystemProxy": true
-        }
-        """
-        let decodedBypass = try JSONDecoder().decode(Profile.self, from: Data(legacyBypassJSON.utf8))
-        XCTAssertTrue(decodedBypass.bypassSystemProxy)
-        XCTAssertNil(decodedBypass.localNetworkInterface)
-
-        // S2 + S4：持久化、复制保留、不触发代理专用默认策略
-        let pin = LocalNetworkInterfacePin(serviceID: "svc-wifi", displayName: "Wi-Fi", interfaceName: "en0")
-        var profile = Profile(
-            name: "热点环境",
-            mode: .persistent,
-            bypassSystemProxy: true,
-            localNetworkInterface: pin
-        )
-        XCTAssertFalse(profile.hasOutboundProxy)
-        XCTAssertFalse(profile.spi.contains(.disableWebRTC))
-        XCTAssertNoThrow(try profile.validate())
-
-        let encoded = try JSONEncoder().encode(profile)
-        let roundTrip = try JSONDecoder().decode(Profile.self, from: encoded)
-        XCTAssertEqual(roundTrip.localNetworkInterface, pin)
-
-        let copy = profile.duplicated(name: "热点环境 副本")
-        XCTAssertNotEqual(copy.id, profile.id)
-        XCTAssertTrue(copy.bypassSystemProxy)
-        XCTAssertEqual(copy.localNetworkInterface, pin)
-
-        // S3：关闭 bypassSystemProxy 或切出直连时自动清零；非法组合校验失败
-        profile.setOutbound(.direct(bypassSystemProxy: false, localInterface: pin))
-        XCTAssertNil(profile.localNetworkInterface)
-
-        var orphanPin = Profile(name: "冲突1", mode: .persistent, bypassSystemProxy: false, localNetworkInterface: pin)
-        XCTAssertThrowsError(try orphanPin.validate()) { error in
-            XCTAssertEqual(error as? ProfileValidationError, .conflictingOutbound)
-        }
-        orphanPin.bypassSystemProxy = true
-        orphanPin.proxyID = UUID()
-        XCTAssertThrowsError(try orphanPin.validate()) { error in
-            XCTAssertEqual(error as? ProfileValidationError, .conflictingOutbound)
-        }
-
-        let blankPin = Profile(
-            name: "空白网卡",
-            mode: .persistent,
-            bypassSystemProxy: true,
-            localNetworkInterface: LocalNetworkInterfacePin(serviceID: " ", displayName: "Wi-Fi", interfaceName: "en0")
-        )
-        XCTAssertThrowsError(try blankPin.validate()) { error in
-            XCTAssertEqual(error as? ProfileValidationError, .invalidLocalNetworkInterface)
-        }
-
-        let blankIfPin = Profile(
-            name: "空白接口名",
-            mode: .persistent,
-            bypassSystemProxy: true,
-            localNetworkInterface: LocalNetworkInterfacePin(serviceID: "svc-wifi", displayName: "Wi-Fi", interfaceName: "")
-        )
-        XCTAssertThrowsError(try blankIfPin.validate()) { error in
-            XCTAssertEqual(error as? ProfileValidationError, .invalidLocalNetworkInterface)
-        }
-
-        profile.setOutbound(.direct(bypassSystemProxy: true, localInterface: pin))
-        profile.setOutbound(.proxy(UUID()))
-        XCTAssertFalse(profile.bypassSystemProxy)
-        XCTAssertNil(profile.localNetworkInterface)
-    }
 }

@@ -7,14 +7,14 @@ import Foundation
 /// address), then by how well (`MatchKind`), and otherwise keep the order of the items.
 public struct ProfileSearch: Sendable {
     public enum Field: Int, CaseIterable, Sendable {
-        case name, notes, proxy, node, subscription, url
+        case name, notes, proxy, url
 
         /// Exits count alike: people do not know which of the three their environment uses.
         var tier: Int {
             switch self {
             case .name: return 0
             case .notes: return 1
-            case .proxy, .node, .subscription: return 2
+            case .proxy: return 2
             case .url: return 3
             }
         }

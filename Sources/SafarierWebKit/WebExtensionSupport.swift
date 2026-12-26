@@ -778,7 +778,7 @@ public enum WebExtensionSupport {
     }
 
     /// Deletes the environment's storage of extensions that are no longer installed (removed in the manager, from the
-    /// CLI, or by an earlier version). Each installed extension keeps its folder, enabled here or not. Only one Runner
+    /// manager, or by an earlier version). Each installed extension keeps its folder, enabled here or not. Only one Runner
     /// holds an environment's storage, and this runs before its controller opens it. Only real folders named like
     /// context identifiers are deleted; files and symbolic links are left alone.
     static func removeStorageOfUninstalledExtensions(in directory: URL, profileID: UUID, installed: [SafarierExtensionRecord]) {

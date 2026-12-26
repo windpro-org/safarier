@@ -19,7 +19,6 @@ final class StartupBrowserTabsTests: XCTestCase {
     }
 
     override func tearDown() async throws {
-        session.stopAgentBridge()
         for controller in session.openControllers { controller.window.close() }
         session = nil
         try? FileManager.default.removeItem(at: root)

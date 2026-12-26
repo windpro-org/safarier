@@ -2,7 +2,7 @@
   <img src="docs/assets/logo.svg" width="108" height="108" alt="Safarier Icon" />
   <h1>Safarier</h1>
   <p><strong>The Native Safari Multi-Environment Browser for macOS</strong></p>
-  <p>Run dozens of isolated accounts side-by-side — powered by Apple's real Safari engine, Safari Private Browsing protection, 34 authentic Mac hardware presets, and built-in global proxy routing.</p>
+  <p>Isolated WebKit profiles with Mac presets, font isolation, per-profile networking and optional MCP sessions.</p>
   <p>
     <a href="https://github.com/Cd1s/safarier/releases/latest"><img src="https://img.shields.io/badge/Release-v1.7.3-0A84FF?style=flat-square" alt="Release v1.7.3" /></a>
     <img src="https://img.shields.io/badge/macOS-14.0%2B-1d1d1f?style=flat-square&logo=apple" alt="macOS 14.0+" />
@@ -75,46 +75,19 @@ The app is ad-hoc signed rather than signed with an Apple Developer ID and notar
 | Capability | What It Does for You |
 |---|---|
 | **Independent Account Spaces** | Create unlimited **Persistent** spaces (stay logged in forever) or **Temporary Private** spaces (auto-wiped when closed). Press **`⌘D`** to clone any environment in one click. |
-| **Find Any Account Instantly** | Press **`⌘F`** in the manager, or **`⌥⌘K`** from any browser window, and type part of a name, note, proxy, node, subscription or URL. Results are ranked, `3` finds *Account 3* before *Account 13*, and Chinese names are found by pinyin or initials (`zfb` finds 支付宝). Press `↩` to open the environment or bring it to the front. |
+| **Find Any Account Instantly** | Press **`⌘F`** in the manager, or **`⌥⌘K`** from any browser window, and type part of a name, note, proxy or URL. Results are ranked, `3` finds *Account 3* before *Account 13*, and Chinese names are found by pinyin or initials (`zfb` finds 支付宝). Press `↩` to open the environment or bring it to the front. |
 | **Startup Tab Lists** | Configure multiple URLs per environment, reorder them, and pause individual tabs without deleting them. Enabled tabs open in order in one window with the first tab selected as Home. See [Startup Tabs](docs/startup-tabs.md). |
 | **Per-Environment Extensions** | Install Safari-compatible Web Extensions once and enable them per environment (macOS 15.4+). Each environment gets its own extension storage and identity, and extension background requests use that environment's proxy, cookies and fingerprint settings. See [Web Extensions](docs/web-extensions.md). |
 | **34 Real Mac Models** | Simulate **MacBook Pro 16" & 14"** (Apple Silicon XDR), **MacBook Air 15" & 13"**, **iMac 24" 4.5K**, **Mac Studio (5K Studio Display)**, **Mac mini (4K Retina)**, and **Mac Pro (6K XDR)** — complete with matching Retina ratio, P3 wide color, and HDR display traits. |
 | **Auto Follow-Proxy Region** | Safarier detects the proxy exit region and time zone at launch. Automatic languages follow the effective time zone (for example, en-US for US time zones), including manually configured time zones. Custom languages take priority. Environments with a direct connection can use **Follow Exit IP** instead, which does the same for this Mac's network, such as a system-wide VPN or the system proxy. |
 | **Real Mac Font Isolation** | Enabled by default: blocks third-party fonts and filters built-in and downloaded CJK-specific fonts by the effective language. English profiles hide Songti, Hiragino Sans GB, PingFang and their localized aliases, while keeping common fonts and general character fallback. Restart the profile after language, time zone or font changes. |
-| **Built-in All-Protocol Proxy** | No external proxy client needed. Paste a subscription URL or paste node links (`VLESS` / `Reality`, `VMess`, `Trojan`, `Shadowsocks` / `SS2022`, `AnyTLS`, `SOCKS5`, `HTTP`) directly. |
-| **Two-Hop Proxy Chains** | Add a saved proxy, subscription node, or custom sing-box outbound as the upstream for a SOCKS5 / HTTP exit proxy. Environments and connection tests use the entire chain, with no fallback to a single hop or direct access. |
+| **Network** | Choose this Mac, a container network, or a standalone SOCKS5 or HTTP CONNECT proxy for each profile. |
 | **Local Network Blocking** | Websites and extensions cannot reach this Mac or your local network, so they cannot scan ports or probe LAN devices. Opening a local address directly still works, and each environment can allow local access. See [Local Network Blocking](docs/local-network.md). |
-| **Zero-Leak Protection** | An environment with a proxy sends its web traffic and DNS through it. If the proxy disconnects, page loading stops immediately and **never** falls back to your real local IP. WebKit features that ignore the proxy (WebRTC, WebTransport, DNS prefetch, click measurement) are turned off. Every channel is measured in CI: see [What goes through an environment's proxy](docs/proxy-leaks.md) and [WebRTC and proxies](docs/webrtc.md). |
-| **Local Network Bypass & Interface Pinning** | Under Direct outbound, enable **Force Local Network** to automatically follow the primary physical interface or pin a secondary physical interface (such as a Wi-Fi hotspot) with pre-launch UDP DNS probing, `localhost` loopback allowlisting, on-demand public exit IP display, and Clash TUN WebRTC warnings—completely bypassing macOS system proxies and Clash/VPN TUN without affecting other apps or profiles. Fails closed if the target interface is offline or missing. CLI supports `--bypass-system-proxy`, `--no-bypass-system-proxy`, and `--local-interface`. |
+| **Proxy failure** | Loading stops if the proxy fails. See [coverage and OS limits](docs/proxy-leaks.md). |
 
-[Clash YAML subscriptions and local files](docs/clash-upstream-proxies.md) support **HTTP / HTTPS, SOCKS5, Shadowsocks / SS2022, VMess, Trojan, AnyTLS, VLESS / Reality, Mieru, and Hysteria2** (including port hopping). All can be bound to environments or selected as upstreams. Only nodes are imported; Clash DNS, rules, and listeners are not applied.
+## Profiles and networking
 
-Adding or refreshing a subscription uses the system network settings and automatically retries once without the system proxy after an HTTP 403 response. This retry applies only to subscription downloads.
-
-If a remote subscription contains Hysteria2 links that would be skipped, Safarier automatically requests Clash format from the same URL. It uses the more complete response when it also preserves the existing usable nodes and their names.
-
-Subscription tables and node pickers offer individual and batch **HTTPS latency** tests, with concurrent requests, an eight-second per-node deadline, and cancellation support. Both default to ascending latency; click the **HTTPS Latency** heading to reverse the order. Failed nodes always stay at the bottom, and unfinished tests follow successful nodes. In a picker, **Test Listed Nodes** tests every search match, or the entire subscription when the search is empty. The upstream editor measures the selected upstream; **Test Connection** on the saved exit measures the complete chain and reports the final exit IP.
-
----
-
-## Configuring a Proxy Chain
-
-Add or edit the final exit under **Proxies**, then select an upstream: **Saved Proxy**, **Subscription Node**, or **Custom**. You can add a new upstream proxy from the editor. Custom JSON accepts one sing-box outbound object; full configurations and user-specified `detour` fields are rejected.
-
-Traffic follows **this Mac → upstream → exit proxy → website**. Select the saved exit proxy in an environment to use the chain. All environments using that proxy share its upstream settings; restart them after changes. Connection tests and automatic language/time zone detection use the final exit. This version covers TCP browsing and supports exactly two hops: a proxy cannot reference itself or use another chained proxy as its upstream. Referenced proxies and subscriptions cannot be deleted; a missing upstream node prevents connection.
-
-CLI equivalents (replace the IDs with actual values):
-
-```sh
-safarier proxy update EXIT_PROXY_ID --upstream-proxy ENTRY_PROXY_ID
-safarier proxy update EXIT_PROXY_ID --upstream-sub SUBSCRIPTION_ID --upstream-node "Node name"
-safarier proxy update EXIT_PROXY_ID --upstream-json-file /path/to/outbound.json
-safarier proxy update EXIT_PROXY_ID --upstream-proxy none
-```
-
-Saved proxy passwords remain in Keychain. Custom JSON may contain credentials and is stored in the proxy metadata file with `0600` permissions; remove credentials before sharing it.
-
-Saving any upstream uses proxy document version 2. Older Safarier versions reject that file instead of silently using a single hop. Before downgrading, remove all upstreams and save them in the newer version. Chains saved by earlier development builds must be saved again to gain this protection.
+Open the app to create, edit and launch a profile. The local route uses this Mac’s settings. Configure standalone proxies in the manager. Passwords stay in Keychain. Container networking requires a deployed network and the controller’s browser image. The temporary instance is created at launch and removed when the profile closes.
 
 ---
 
@@ -145,42 +118,20 @@ Safarier is designed to feel right at home for every Mac and Safari user:
 
 ---
 
-## Built for AI Agents
+## MCP sessions
 
-Control each profile through a local, owner-only CLI bridge: semantic snapshots with element references and viewport coordinates, framework-friendly form filling, character-by-character OTP input, visible-element waits, native coordinate clicks, screenshots, and tab management. Page interactions run in an isolated client world and preserve the page's JavaScript globals.
-
-Opening the manager synchronizes the **safarier-browser** Skill to `~/.claude/skills`, `~/.claude-ifrr/skills`, and `~/.agents/skills`. Reload Skill discovery in Claude Code or Codex, or use **AI Agent → AI Agent 接入…** to copy the guide for another client. Cursor and OpenCode may need manual import according to their Skill support.
-
-```sh
-SF=/Applications/Safarier.app/Contents/MacOS/Safarier
-"$SF" agent spaces
-"$SF" agent open "Test Space" https://example.com --background
-"$SF" agent snapshot "Test Space"
-"$SF" agent fill "Test Space" e1 user@example.com
-"$SF" agent click "Test Space" e2
-"$SF" agent wait "Test Space" 'input[autocomplete="one-time-code"]'
-"$SF" agent type "Test Space" 'input[autocomplete="one-time-code"]' 123456
-"$SF" agent screenshot "Test Space" /tmp/page.png
-"$SF" agent focus "Test Space"
-```
-
-Use `agent eval` to batch asynchronous steps with `safarier.fill`, `safarier.type`, `safarier.waitFor`, and `safarier.snapshot`; use `agent skill` for the full guide. Different profiles can run concurrently. The `123456` code above is test data: supply only a code you are authorized to use.
-
-This supports authorized form testing and assisted registration. CAPTCHA challenges, passkey confirmation, and other human verification remain a human handoff through `agent focus`; no CAPTCHA solver is included. DOM helpers generate synthetic events; native coordinate clicks dispatch through AppKit, which does not guarantee acceptance by a website. A successful command should be followed by a snapshot to verify the result.
+Pass `--safari ~/safari.json` to the MCP client on this Mac or in an Apple container. The controller assigns a standalone proxy to the device profile. You can edit its name, Mac preset and startup tabs. The proxy settings are read-only. See [design and deployment](docs/networks-and-mcp.md).
 
 ---
 
 ## Contributing
 
-Bug reports, feature requests and pull requests are welcome — please use the issue forms and the PR checklist. Before changing code, read the [Contributing Guide](CONTRIBUTING.md): the core rules (zero JS injection, runtime-verified Native Engine Bridge capabilities with safe fallback, fail-closed proxies), the project layout, and how to verify changes with `swift test` and `safarier probe`.
+Bug reports, feature requests and pull requests are welcome — please use the issue forms and the PR checklist. Before changing code, read the [Contributing Guide](CONTRIBUTING.md): the core rules (zero JS injection, runtime-verified Native Engine Bridge capabilities with safe fallback, fail-closed proxies), the project layout, and how to verify changes with `swift test` and the Playwright smoke test.
 
 ---
 
 ## License & Acknowledgments
 
-Safarier is built natively with Swift and Apple WebKit for macOS. `Safarier.app` bundles an unmodified Universal helper build of [SagerNet/sing-box](https://github.com/SagerNet/sing-box) (GPL-3.0-or-later) for multi-protocol proxy routing; full license notices are included inside the application bundle under `Contents/Resources/ThirdParty/sing-box/`.
+Safarier uses Swift and Apple WebKit.
 
 - Community & Links: [LINUX DO](https://linux.do)
-
-
-Mieru uses an unmodified official helper for Apple Silicon and Intel Macs. Its GPL license and source location ship under `Contents/Resources/ThirdParty/mieru/`. Run `scripts/build-mieru.sh` before packaging to prepare and verify the helper.

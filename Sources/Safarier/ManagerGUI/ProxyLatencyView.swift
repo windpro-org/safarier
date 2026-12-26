@@ -1,7 +1,7 @@
 import SwiftUI
 import SafarierCore
 
-/// 节点与完整代理链复用同一显示规则；耗时来自经过代理的 HTTPS 请求。
+/// 耗时来自经过代理的 HTTPS 请求。
 struct ProxyLatencyView: View {
     let state: ManagerModel.ProxyTestState?
 

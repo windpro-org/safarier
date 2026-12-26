@@ -15,7 +15,7 @@ private final class ManagedAtomicFlag: @unchecked Sendable {
 }
 
 /// 一个 Runner 进程 = 一个环境的浏览会话。所有窗口和标签共用同一个 WKWebViewConfiguration：
-/// 同一个网站数据存储、同一个代理（或 sing-box）、同样的原生引擎接口设置和机型模拟。
+/// 同一个网站数据存储、同一个代理、同样的原生引擎接口设置和机型模拟。
 @MainActor
 final class BrowserSession: NSObject, NSApplicationDelegate, BrowserActions {
     static let defaultContentSize = NSSize(width: 1280, height: 800)
@@ -62,7 +62,7 @@ final class BrowserSession: NSObject, NSApplicationDelegate, BrowserActions {
     private(set) var viewportFit: ViewportFit?
     private var controllers: [BrowserWindowController] = []
     private var sourceWindows: [PageSourceWindowController] = []
-    private(set) var agentBridge: AgentBridgeServer?
+    var playwright: PlaywrightDriver?
     private var reportPrinted = false
     private var didFinishLaunching = false
     private var pendingStartup: (urls: [URL], background: Bool)?
@@ -179,6 +179,7 @@ final class BrowserSession: NSObject, NSApplicationDelegate, BrowserActions {
             queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
+                _ = self?.reloadUserScripts()
                 self?.scheduleExtensionSyncFromDisk()
             }
         }
@@ -248,24 +249,9 @@ final class BrowserSession: NSObject, NSApplicationDelegate, BrowserActions {
 
     /// 谁让标签打开网址。本地网络拦截只信任浏览器自己的操作。
     enum NavigationInitiator {
-        /// 用户在浏览器里的操作：地址栏、历史、启动页签、Agent。
         case browser
         /// 网页（⌘点按、中键点按链接开新标签）、油猴脚本或扩展；`source` 是发起它的网页地址，扩展为 nil。
         case content(source: URL?)
-    }
-
-    @discardableResult
-    func startAgentBridge() throws -> AgentBridgeServer {
-        if let existing = agentBridge { return existing }
-        let server = AgentBridgeServer(session: self, socketURL: workspace.agentSocketURL(for: profile.id))
-        try server.start()
-        agentBridge = server
-        return server
-    }
-
-    func stopAgentBridge() {
-        agentBridge?.stop()
-        agentBridge = nil
     }
 
     func start(url: URL?, background: Bool = false) {
@@ -275,7 +261,6 @@ final class BrowserSession: NSObject, NSApplicationDelegate, BrowserActions {
     /// 启动页签共用一个窗口，全部挂好后再统一选中第一项并决定前后台显示，避免中途切页和窗口闪烁。
     func start(urls: [URL], background: Bool = false) {
         // 扩展的后台脚本还没注册好监听器时，起始页里的内容脚本发出的消息会丢失：等扩展载入，最多等这么久。
-        // Agent socket 也等到这之后：它一应答，Agent 就会把环境当作已经打开了启动页签。
         // The runtime also exists without extensions (they can be enabled later): nothing to wait for then.
         if let runtime = extensionRuntime, !runtime.states.isEmpty, !waitedForExtensions {
             waitedForExtensions = true
@@ -295,8 +280,7 @@ final class BrowserSession: NSObject, NSApplicationDelegate, BrowserActions {
             NSApp.activate(ignoringOtherApps: true)
             first.window.makeKeyAndOrderFront(nil)
         }
-        // 启动页签建好、选好之后再接受 Agent：它一应答，Agent 就会把环境当作已经打开。
-        _ = try? startAgentBridge()
+        playwright?.start()
     }
 
     /// Runner 入口在 `app.run()` 之前调这里：等 `applicationDidFinishLaunching` 完成再建窗并激活，
@@ -410,6 +394,7 @@ final class BrowserSession: NSObject, NSApplicationDelegate, BrowserActions {
             for line in report.lines() { print("[capability] \(line)") }
         }
         controllers.append(controller)
+        playwright?.opened(controller)
         if !downloads.items.isEmpty { controller.downloadsChanged() }
         return controller
     }
@@ -525,6 +510,7 @@ final class BrowserSession: NSObject, NSApplicationDelegate, BrowserActions {
 
     func controllerClosed(_ controller: BrowserWindowController) {
         controllers.removeAll { $0 === controller }
+        playwright?.closed(controller)
         extensionHooks?.tabClosed(controller)
     }
 
@@ -1040,8 +1026,7 @@ final class BrowserSession: NSObject, NSApplicationDelegate, BrowserActions {
         if !controllers.isEmpty { saveLastSession(openTabURLs) }
         history.flush()
         userScriptRuntime?.stop()
-        stopAgentBridge()
-        RunnerMain.stopSingbox()
+        RunnerMain.stopContainer()
     }
 }
 

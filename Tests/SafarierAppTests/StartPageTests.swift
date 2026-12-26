@@ -28,7 +28,7 @@ final class StartPageTests: XCTestCase {
 
     private func makeStore() -> StartPageStore { StartPageStore(fileURL: fileURL) }
 
-    private let details = ["持久环境 · 网站数据保存在这个环境里", "出站：订阅「机场」节点「🇯🇵 Tokyo」（经 sing-box）", "机型：Mac mini (M4 · 4K Retina)",
+    private let details = ["持久环境 · 网站数据保存在这个环境里", "出站：容器网络「Tokyo」", "机型：Mac mini (M4 · 4K Retina)",
                            "语言：ja-JP, ja · 时区：Asia/Tokyo（跟随代理出口）"]
 
     private func makeView(store: StartPageStore, profile: Profile = Profile(name: "工作", mode: .persistent),
@@ -232,7 +232,7 @@ final class StartPageTests: XCTestCase {
         XCTAssertEqual(view.cards[0].titleLabel.stringValue, "工作")
         XCTAssertEqual(view.cards[0].subtitleLabel.stringValue, "持久环境 · Mac mini (M4 · 4K Retina)")
         XCTAssertEqual(view.cards[0].sourceLabel.stringValue, "来自 Safarier 环境护盾 ›")
-        XCTAssertEqual(view.cards[1].titleLabel.stringValue, "订阅「机场」节点「🇯🇵 Tokyo」（经 sing-box）")
+        XCTAssertEqual(view.cards[1].titleLabel.stringValue, "容器网络「Tokyo」")
         XCTAssertEqual(view.cards[1].subtitleLabel.stringValue, "语言：ja-JP, ja · 时区：Asia/Tokyo（跟随代理出口）")
         XCTAssertEqual(view.cards[1].sourceLabel.stringValue, "点击检测出口 IP ›")
         XCTAssertEqual(view.cards[2].titleLabel.stringValue, "Claude")

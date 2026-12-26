@@ -1,0 +1,70 @@
+"""Opt-in local acceptance using the controller's Playwright SDK transport."""
+import asyncio
+import importlib
+import os
+from pathlib import Path
+import runpy
+import sys
+import tempfile
+import uuid
+
+from playwright.async_api import Error
+
+sys.path.insert(0, os.environ["MCP_SERVER_ROOT"])
+driver = importlib.import_module("mcp-controller.service.supervisors.safari_playwright")
+fixture = runpy.run_path(str(Path(__file__).with_name("smoke-test-package.py")))
+
+
+async def verify():
+    with tempfile.TemporaryDirectory() as root:
+        os.environ["SAFARIER_HOME"] = root
+        site = fixture["serve"](fixture["Site"])
+        other = fixture["serve"](fixture["Site"])
+        proxy = fixture["serve"](fixture["Socks"])
+        config = dict(profile_id=str(uuid.uuid4()), profile_ref="sdk", relay_port=proxy.server_address[1])
+        try:
+            driver_session, context = await driver.launch(config, asyncio.Event())
+            try:
+                page = context.pages[0]
+                await page.wait_for_load_state("load", timeout=5000)
+                url = f'http://{fixture["SITE"]}:{site.server_address[1]}/'
+                response = await page.goto(url, timeout=10000)
+                assert response.ok and await page.title() == fixture["TITLE"]
+                assert fixture["SITE"] in fixture["proxied"]
+                arg = {"text": "hello", "values": [1, False, 2.3]}
+                assert await page.evaluate("arg => ({arg, ok:true})", arg) == dict(arg=arg, ok=True)
+                await page.evaluate("""() => {
+                    document.body.innerHTML = '<input id="field"><button>Save</button>';
+                    document.querySelector('button').onclick = () => document.title = document.querySelector('input').value;
+                }""")
+                await page.wait_for_selector("#field", timeout=4000)
+                await page.fill("#field", "Safari")
+                await page.click("button")
+                assert await page.title() == "Safari"
+                assert (await page.screenshot()).startswith(bytes.fromhex("89504e470d0a1a0a"))
+                second = await context.new_page()
+                assert len(context.pages) == 2
+                await second.close()
+                assert len(context.pages) == 1
+
+                proxy.shutdown()
+                proxy.server_close()
+                # An existing, idle tunnel must not serve the outage request.
+                try:
+                    await page.goto(f'http://{fixture["SITE"]}:{other.server_address[1]}/down', timeout=10000)
+                except Error as error:
+                    assert "WebKit navigation failed" in str(error), error
+                else:
+                    raise AssertionError("navigation succeeded after proxy shutdown")
+                assert "/down" not in fixture["requests"]
+            finally:
+                await driver_session.__aexit__()
+        finally:
+            for server in (site, other, proxy):
+                server.shutdown()
+                server.server_close()
+    print("Playwright and SOCKS5 checks passed")
+
+
+if __name__ == "__main__":
+    asyncio.run(asyncio.wait_for(verify(), 60))
