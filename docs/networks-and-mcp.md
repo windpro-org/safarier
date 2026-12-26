@@ -12,7 +12,7 @@
 
 ## 控制器接入
 
-控制器按主体和设备配置派生独立的环境 UUID。首次连接创建持久环境，重连只更新受管端点，保留名称等用户设置。端点来自宿主侧分配的回环代理，独立于可编辑代理库。管理器禁止切换、修改、复制受管出站和脱离会话启动。断开后保留配置供编辑。
+控制器按主体和设备配置派生独立的环境 UUID。首次连接创建持久环境，采用设备文件中的初始机型。客户端自动分配 `profile_ref` 时随机选择一次机型，已有环境重连只更新受管端点，保留名称、机型及其他用户设置。端点来自控制器指定的回环代理，独立于可编辑代理库。管理器禁止切换、修改、复制受管出站和脱离会话启动。断开后保留配置供编辑。
 
 Worker 通过子进程专用管道使用 Playwright Python 的异步 BrowserContext、Page 和 Frame 通道。仅受管进程处理请求，普通窗口没有控制监听端口。通道采用四字节小端长度和 JSON 消息。页面操作仅在显式调用时执行，不安装常驻页面脚本。控制器负责 MCP 授权、文件交换和生命周期。
 
@@ -21,7 +21,7 @@ Worker 通过子进程专用管道使用 Playwright Python 的异步 BrowserCont
 - 普通本机网络和独立代理环境只需安装 Safarier。保存代理时密码进入钥匙串。已有环境遇到不兼容的网络配置会停止启动，在环境编辑器重新选择出站并保存后恢复。
 - 容器模式读取 Apple Container 已配置的网络。启动时由 `MCP_SERVER_PYTHON` 执行 `MCP_SERVER_ROOT/browser/scripts/safarier_network.py`。默认分别为 `~/miniforge3/envs/soft3.13/bin/python` 和 `~/github/windpro-org/multi-env-mcp-controller`。按控制器的浏览器镜像流程准备 `local/camoufox-history:latest` 和 devctl。语言重启沿用原管道。关闭窗口结束该环境进程时，辅助进程收到 EOF 并删除对应的临时容器。
 - 控制器默认启动 `/Applications/Safarier.app/Contents/MacOS/Safarier`。可在部署时设置绝对路径 `SAFARIER_EXECUTABLE`。需要与普通管理器使用同一个工作区。两端若覆盖 `SAFARIER_HOME`，值必须一致。
-- 在本机或容器的 MCP 客户端使用 `--safari ~/safari.json`。文件不存在时自动初始化。容器的 `use_local_network` 默认为 true，使用当前容器的 SOCKS5。false 表示使用宿主出口。两条路径都由控制器分配独立代理。相同主体、设备 UUID 和环境引用会再次打开同一环境。
+- 在本机或容器的 MCP 客户端使用 `--safari ~/safari.json`。文件不存在时自动初始化。容器的 `use_local_network` 默认为 true，使用当前容器的 SOCKS5。false 和本机请求使用控制器项目配置中的固定 SOCKS5 代理，默认为 `127.0.0.1:6253`。两条路径均显示为独立代理，代理不可用时禁止直连。相同主体、设备 UUID 和环境引用会再次打开同一环境。
 
 ## 协议边界
 

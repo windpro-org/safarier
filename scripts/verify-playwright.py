@@ -1,6 +1,7 @@
 """Opt-in local acceptance using the controller's Playwright SDK transport."""
 import asyncio
 import importlib
+import json
 import os
 from pathlib import Path
 import runpy
@@ -36,10 +37,14 @@ async def verify():
         site = fixture["serve"](NavigationSite)
         other = fixture["serve"](fixture["Site"])
         proxy = fixture["serve"](fixture["Socks"])
-        config = dict(profile_id=str(uuid.uuid4()), profile_ref="sdk", relay_port=proxy.server_address[1])
+        config = dict(profile_id=str(uuid.uuid4()), profile_ref="sdk",
+                      proxy_port=proxy.server_address[1], device_model="macbook-air-13-m2")
         try:
             driver_session, context = await driver.launch(config, asyncio.Event())
             try:
+                profile, = json.loads((Path(root) / "profiles.json").read_text())["records"]
+                assert profile["deviceModel"] == config["device_model"]
+                assert profile["managedPort"] == config["proxy_port"]
                 page = context.pages[0]
                 await page.wait_for_load_state("load", timeout=5000)
                 url = f'http://{fixture["SITE"]}:{site.server_address[1]}/'

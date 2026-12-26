@@ -27,7 +27,9 @@ enum RunnerMain {
                       let port = Int(environment["SAFARIER_MANAGED_PORT"] ?? ""),
                       isatty(STDIN_FILENO) == 0 else { fail("Invalid MCP session") }
                 lock = try ProfileLock.acquire(profileID: id, in: workspace.locksDirectory)
-                profile = try workspace.controllerProfile(id: id, name: name, port: port)
+                profile = try workspace.controllerProfile(
+                    id: id, name: name, port: port, initialDeviceModel: environment["SAFARIER_MANAGED_MODEL"]
+                )
                 spec = workspace.runnerSpec(for: profile, background: true)
             } else {
                 spec = try RunnerLaunchSpec.fromEnvironment(environment)

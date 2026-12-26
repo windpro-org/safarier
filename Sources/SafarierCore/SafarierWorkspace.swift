@@ -315,7 +315,7 @@ public struct SafarierWorkspace: Sendable {
 
 public extension SafarierWorkspace {
     /// 调用方已持有该环境的 Runner 锁。更新端口和读取用户设置在同一次文件事务中完成。
-    func controllerProfile(id: UUID, name: String, port: Int) throws -> Profile {
+    func controllerProfile(id: UUID, name: String, port: Int, initialDeviceModel: String? = nil) throws -> Profile {
         let result = try profiles.mutateAll { records -> Profile in
             if let index = records.firstIndex(where: { $0.id == id }) {
                 guard records[index].isManaged else { throw ProfileValidationError.conflictingOutbound }
@@ -323,8 +323,9 @@ public extension SafarierWorkspace {
                 return records[index]
             }
             var profile = Profile(id: id, name: String(("MCP · " + name).prefix(Profile.maxNameLength)),
-                                  mode: .persistent, proxyID: id)
+                                  mode: .persistent, proxyID: id, deviceModel: initialDeviceModel)
             try profile.bindController(port: port)
+            try profile.validate()
             records.append(profile)
             return profile
         }
