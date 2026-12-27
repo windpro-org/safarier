@@ -38,6 +38,7 @@ public struct Profile: Codable, Equatable, Identifiable, Sendable {
     public var hideApplePayCardStatus: Bool
     public private(set) var containerNetwork: String?
     public private(set) var managedPort: Int?
+    private var managedRegionVersion: Int?
     public var isManaged: Bool { managedPort != nil }
     public var managedProxy: ProxySettings? {
         managedPort.map { ProxySettings(id: id, name: "MCP", kind: .socks5, host: "127.0.0.1", port: $0) }
@@ -83,6 +84,15 @@ public struct Profile: Codable, Equatable, Identifiable, Sendable {
         }
         proxyID = id
         managedPort = port
+        applyManagedRegionDefaults()
+    }
+
+    /// 首次绑定和旧记录共用一次默认值。之后用户选回「跟随系统」也会保留。
+    private mutating func applyManagedRegionDefaults() {
+        guard isManaged, (managedRegionVersion ?? 0) < 1 else { return }
+        if timeZoneIdentifier == nil { followProxyTimeZone = true }
+        // 空语言列表会自动按生效时区匹配，保留用户已有的语言选择。
+        managedRegionVersion = 1
     }
 
     /// 自定义语言优先；自动语言按配置或代理解析出的时区匹配，再退回代理国家和系统。
@@ -134,7 +144,7 @@ public struct Profile: Codable, Equatable, Identifiable, Sendable {
     /// 旧版 JSON 只有 id/name/mode/createdAt（及可选 proxyID），新增字段（含 spi）缺失时使用默认值。
     private enum CodingKeys: String, CodingKey {
         case id, name, mode, proxyID, createdAt, languages, timeZoneIdentifier, startURL, notes, spi
-        case containerNetwork, managedPort, needsNetworkSelection
+        case containerNetwork, managedPort, managedRegionVersion, needsNetworkSelection
         case subscriptionID, nodeName, deviceModel, followProxyLanguages, followProxyTimeZone
         case customOutboundJSON, bypassSystemProxy, localNetworkInterface, hideApplePayCardStatus, startupTabs, allowsLocalNetworkAccess
     }
@@ -169,6 +179,10 @@ public struct Profile: Codable, Equatable, Identifiable, Sendable {
         followProxyLanguages = try container.decodeIfPresent(Bool.self, forKey: .followProxyLanguages) ?? false
         followProxyTimeZone = try container.decodeIfPresent(Bool.self, forKey: .followProxyTimeZone) ?? false
         allowsLocalNetworkAccess = try container.decodeIfPresent(Bool.self, forKey: .allowsLocalNetworkAccess) ?? false
+        if isManaged {
+            managedRegionVersion = try container.decodeIfPresent(Int.self, forKey: .managedRegionVersion)
+            applyManagedRegionDefaults()
+        }
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -190,6 +204,7 @@ public struct Profile: Codable, Equatable, Identifiable, Sendable {
         try container.encode(hideApplePayCardStatus, forKey: .hideApplePayCardStatus)
         try container.encodeIfPresent(containerNetwork, forKey: .containerNetwork)
         try container.encodeIfPresent(managedPort, forKey: .managedPort)
+        try container.encodeIfPresent(managedRegionVersion, forKey: .managedRegionVersion)
         if needsNetworkSelection { try container.encode(true, forKey: .needsNetworkSelection) }
         try container.encodeIfPresent(deviceModel, forKey: .deviceModel)
         try container.encode(allowsLocalNetworkAccess, forKey: .allowsLocalNetworkAccess)

@@ -33,8 +33,8 @@ final class ManagerWindowLifecycleTests: XCTestCase {
             bundleURL: { URL(fileURLWithPath: "/Applications/Safarier.app") },
             executableURL: { URL(fileURLWithPath: "/tmp/Safarier") },
             processEnvironment: { ["SAFARIER_HOME": self.root.path] },
-            openAppBundle: { url, _ in openedBundle = url },
-            spawnExecutable: { url, _ in spawnedExecutable = url }
+            openAppBundle: { url, _, _ in openedBundle = url },
+            spawnExecutable: { url, _ in spawnedExecutable = url; return 2 }
         )
 
         let result = ManagerLauncher.openOrWakeManager(workspace: workspace, environment: env)
@@ -51,20 +51,23 @@ final class ManagerWindowLifecycleTests: XCTestCase {
         var openedBundle: URL?
         var passedEnv: [String: String]?
         var notified = false
+        var pid: Int32?
 
         let env = ManagerLauncher.Environment(
-            managerPID: { nil },
-            isProcessAlive: { _ in false },
+            managerPID: { pid },
+            isProcessAlive: { $0 == pid },
             postWakeupNotification: { _ in notified = true },
             activateProcess: { _ in false },
             bundleURL: { appURL },
             executableURL: { URL(fileURLWithPath: "/Applications/Safarier.app/Contents/MacOS/Safarier") },
             processEnvironment: { ["SAFARIER_HOME": self.root.path] },
-            openAppBundle: { url, env in
+            openAppBundle: { url, env, completion in
+                pid = 42
+                completion(.success(42))
                 openedBundle = url
                 passedEnv = env
             },
-            spawnExecutable: { _, _ in XCTFail("打包成 .app 时不应走裸二进制回落") }
+            spawnExecutable: { _, _ in XCTFail("打包成 .app 时不应走裸二进制回落"); return -1 }
         )
 
         let result = ManagerLauncher.openOrWakeManager(workspace: workspace, environment: env)
@@ -81,17 +84,18 @@ final class ManagerWindowLifecycleTests: XCTestCase {
         var spawnedEnv: [String: String]?
 
         let env = ManagerLauncher.Environment(
-            managerPID: { 9999 },
-            isProcessAlive: { _ in false },
+            managerPID: { spawnedURL == nil ? 9999 : 42 },
+            isProcessAlive: { $0 == 42 },
             postWakeupNotification: { _ in XCTFail("进程已退出时不应只发唤醒通知") },
             activateProcess: { _ in false },
             bundleURL: { URL(fileURLWithPath: "/tmp/build") },
             executableURL: { binaryURL },
             processEnvironment: { ["SAFARIER_HOME": self.root.path] },
-            openAppBundle: { _, _ in XCTFail("非 .app 包不应调 openApplication") },
+            openAppBundle: { _, _, _ in XCTFail("非 .app 包不应调 openApplication") },
             spawnExecutable: { url, env in
                 spawnedURL = url
                 spawnedEnv = env
+                return 42
             }
         )
 

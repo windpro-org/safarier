@@ -7,6 +7,7 @@ from pathlib import Path
 import runpy
 import sys
 import tempfile
+from unittest.mock import patch
 import uuid
 
 from playwright.async_api import Error
@@ -18,6 +19,8 @@ fixture = runpy.run_path(str(Path(__file__).with_name("smoke-test-package.py")))
 
 class NavigationSite(fixture["Site"]):
     def do_GET(self):
+        if self.path == "/region":
+            self.server.language = self.headers.get("Accept-Language", "")
         if self.path not in ("/landing", "/policy"):
             return super().do_GET()
         page = b"<!doctype html><title>Navigation</title>"
@@ -31,6 +34,48 @@ class NavigationSite(fixture["Site"]):
         self.wfile.write(page)
 
 
+async def verify_region(config, site):
+    # Use the same handoff as a language relaunch. No GeoIP service is needed for this check.
+    with patch.dict(os.environ, SAFARIER_GEO_RELAUNCHED="1", SAFARIER_GEO_COUNTRY="US",
+                    SAFARIER_GEO_LANGUAGES="en-US,en", SAFARIER_GEO_TIMEZONE="America/Los_Angeles",
+                    SAFARIER_GEO_SOURCE="lookup:fixture"):
+        session, context = await driver.launch(config, asyncio.Event())
+    try:
+        page = context.pages[0]
+        await page.goto(f'http://{fixture["SITE"]}:{site.server_address[1]}/region', timeout=10000)
+        assert site.language.lower().startswith("en-us"), site.language
+        observed = await page.evaluate("""async () => {
+            function probe() {
+                const ctx = new OffscreenCanvas(16, 16).getContext('2d');
+                const width = f => {
+                    ctx.font = '48px ' + f;
+                    return ctx.measureText('mmmWW012 中文字体').width;
+                };
+                const available = f => ['monospace', 'serif'].some(base =>
+                    width('"' + f + '", ' + base) !== width(base));
+                return [Intl.DateTimeFormat().resolvedOptions().timeZone, navigator.language,
+                        new Date(2026, 0, 15).getTimezoneOffset(), new Date(2026, 6, 15).getTimezoneOffset(),
+                        available('Helvetica'), available('PingFang SC'), available('Songti SC')];
+            }
+            const url = URL.createObjectURL(new Blob(['postMessage((' + probe + ')())'], {type: 'text/javascript'}));
+            const worker = new Worker(url);
+            try {
+                return [probe(), await new Promise((resolve, reject) => {
+                    worker.onmessage = e => resolve(e.data);
+                    worker.onerror = () => reject(Error('region probe worker failed'));
+                    setTimeout(() => reject(Error('region probe timed out')), 5000);
+                })];
+            } finally {
+                worker.terminate();
+                URL.revokeObjectURL(url);
+            }
+        }""")
+        assert observed == [["America/Los_Angeles", "en-US", 480, 420, True, False, False]] * 2, observed
+        print("Managed page and worker region checks passed", observed[0])
+    finally:
+        await session.__aexit__()
+
+
 async def verify():
     with tempfile.TemporaryDirectory() as root:
         os.environ["SAFARIER_HOME"] = root
@@ -40,11 +85,18 @@ async def verify():
         config = dict(profile_id=str(uuid.uuid4()), profile_ref="sdk",
                       proxy_port=proxy.server_address[1], device_model="macbook-air-13-m2")
         try:
+            await verify_region(config, site)
+            fixture["proxied"].clear()
             driver_session, context = await driver.launch(config, asyncio.Event())
             try:
                 profile, = json.loads((Path(root) / "profiles.json").read_text())["records"]
                 assert profile["deviceModel"] == config["device_model"]
                 assert profile["managedPort"] == config["proxy_port"]
+                assert profile["followProxyTimeZone"] and not profile["followProxyLanguages"]
+                assert not profile.get("timeZoneIdentifier") and not profile["languages"]
+                # This SOCKS stub rejects external names. A fresh launch must query through this
+                # proxy and still be able to load the test site when all three providers fail.
+                assert {"ipwho.is", "api.ip.sb", "www.cloudflare.com"} <= set(fixture["proxied"])
                 page = context.pages[0]
                 await page.wait_for_load_state("load", timeout=5000)
                 url = f'http://{fixture["SITE"]}:{site.server_address[1]}/'

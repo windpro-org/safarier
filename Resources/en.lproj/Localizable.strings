@@ -338,6 +338,10 @@
 "打开" = "Open";
 "打开位置…" = "Open Location…";
 "打开环境管理器" = "Open Environment Manager";
+"无法打开环境管理器" = "Unable to Open Environment Manager";
+"环境管理器在启动完成前已退出。" = "The Environment Manager quit before it finished starting.";
+"等待环境管理器启动超时。" = "The Environment Manager took too long to start.";
+"重试" = "Retry";
 "快速切换环境…" = "Switch Profile…";
 "快速切换环境" = "Switch Profile";
 "查找环境…" = "Find Profile…";

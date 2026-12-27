@@ -73,7 +73,6 @@ enum RunnerMain {
                 outboundDescription = L10n.text("代理「%@」（%@ %@:%lld）", saved.name, saved.kind.rawValue, saved.host, saved.port)
             }
 
-
             // 原生引擎接口只在 profile（或本次 SPI）显式开启时才碰；公开适配器先写结论，SPI 适配器再覆盖。
             var spiFeatures = spec.spiOverride ?? profile.spi
 
@@ -86,7 +85,6 @@ enum RunnerMain {
                 if case .direct = profile.outbound, proxy == nil { isDirectOutbound = true }
                 let resolved = resolveFollowProxy(proxy: proxy, nodeHint: nil, direct: isDirectOutbound)
                 resolvedGeo = resolved
-                for key in ProcessInfo.processInfo.environment.keys where key.hasPrefix("SAFARIER_GEO_") { unsetenv(key) }
                 if let resolved {
                     outbound["geo"] = [
                         "country": resolved.countryCode, "languages": resolved.languages,
@@ -110,6 +108,7 @@ enum RunnerMain {
                 relaunch(arguments: arguments, languages: effectiveProfile.languages,
                          timeZoneIdentifier: effectiveProfile.timeZoneIdentifier, resolved: resolvedGeo)
             }
+            consumeLaunchEnvironment()
             let privacy = privacyAdapter(features: spiFeatures, diagnostics: diagnostics)
             // 本地网络拦截规则必须在第一个 WebView 和扩展后台创建前就位；拿不到规则时不启动，不在无防护状态下打开网页。
             let localNetworkRules = effectiveProfile.allowsLocalNetworkAccess ? nil : try LocalNetworkGuard.loadBlocking()
@@ -155,6 +154,18 @@ enum RunnerMain {
             exit(0)
         } catch {
             fail(L10n.text("Runner 启动失败：%@", String(describing: error)))
+        }
+    }
+
+    /// LaunchServices 打开同一应用时可能附带调用者的环境。等语言重启用完启动信息再清理，
+    /// 否则管理器会把自己当作另一个 Runner，再次争用当前环境的锁。
+    static func consumeLaunchEnvironment(
+        keys: Dictionary<String, String>.Keys = ProcessInfo.processInfo.environment.keys,
+        remove: (String) -> Void = { unsetenv($0) }
+    ) {
+        for key in keys where key == "SAFARIER_RUNNER" || key == "SAFARIER_LANGUAGE_APPLIED"
+            || key == "SAFARIER_CONTAINER_LEASE" || key.hasPrefix("SAFARIER_MANAGED_") || key.hasPrefix("SAFARIER_GEO_") {
+            remove(key)
         }
     }
 
