@@ -374,6 +374,10 @@
 "打开" = "Aç";
 "打开位置…" = "Konum Aç…";
 "打开环境管理器" = "Ortam Yöneticisini Aç";
+"无法打开环境管理器" = "Ortam Yöneticisi Açılamadı";
+"环境管理器在启动完成前已退出。" = "Ortam yöneticisi başlatma tamamlanmadan kapandı.";
+"等待环境管理器启动超时。" = "Ortam yöneticisinin başlatılması zaman aşımına uğradı.";
+"重试" = "Yeniden Dene";
 "快速切换环境…" = "Profil Değiştir…";
 "快速切换环境" = "Profil Değiştir";
 "查找环境…" = "Profil Bul…";

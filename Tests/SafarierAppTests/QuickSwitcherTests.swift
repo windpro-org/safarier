@@ -194,8 +194,11 @@ final class QuickSwitcherTests: XCTestCase {
             executableURL: { URL(fileURLWithPath: "/tmp/Safarier") },
             // A Runner started by a manager that was itself started for the switcher.
             processEnvironment: { [ManagerLauncher.quickSwitcherEnvironmentKey: "77", "SAFARIER_HOME": "/tmp/home", "TZ": "UTC"] },
-            openAppBundle: { _, environment in opened(environment) },
-            spawnExecutable: { _, _ in XCTFail("not in an app bundle") },
+            openAppBundle: { _, environment, completion in
+                opened(environment)
+                completion(.success(42))
+            },
+            spawnExecutable: { _, _ in XCTFail("not in an app bundle"); return -1 },
             requestQuickSwitcher: { requested($0, $1, $2) },
             isManagerReady: { _ in isReady() },
             retryLater: retryLater
@@ -312,10 +315,13 @@ final class QuickSwitcherTests: XCTestCase {
 
     func testBrowserStartsManagerWithRequest() {
         var environments: [[String: String]] = []
-        let environment = launcherEnvironment(
-            pid: nil, woken: { XCTFail("not running") }, requested: { _, _, _ in XCTFail("not running") }, opened: { environments.append($0) }
+        var holder: Int32?
+        var environment = launcherEnvironment(
+            pid: nil, woken: { XCTFail("not running") }, requested: { _, _, _ in XCTFail("not running") }, opened: { environments.append($0); holder = 42 }
         )
+        environment.managerPID = { holder }
         ManagerLauncher.openOrWakeManager(workspace: workspace, request: .showQuickSwitcher, environment: environment)
+        holder = nil
         ManagerLauncher.openOrWakeManager(workspace: workspace, environment: environment)
         XCTAssertEqual(environments.map { $0[ManagerLauncher.quickSwitcherEnvironmentKey] }, [String(getpid()), nil],
                        "opening the manager must not inherit an old request")
