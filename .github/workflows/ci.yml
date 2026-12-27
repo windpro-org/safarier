@@ -76,6 +76,10 @@ jobs:
       - name: Build
         run: swift build --build-tests
 
+      - name: Check manager test cleanup
+        if: matrix.part == 'rest'
+        run: python3 -B scripts/test-smoke-manager.py
+
       # testProxyOutageDoesNotFallBackToDirect needs a server on this machine that WebKit reaches through a proxy, and it
       # never sends loopback or private addresses through one. A name works; without it the test is skipped.
       - name: Name a direct target for the proxy outage test
