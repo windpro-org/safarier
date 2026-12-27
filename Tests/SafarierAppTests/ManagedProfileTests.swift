@@ -12,6 +12,12 @@ final class ManagedProfileTests: XCTestCase {
         let original = try workspace.controllerProfile(id: id, name: "device", port: 1081)
         var editor = ProfileEditorValues(original: original)
         XCTAssertEqual(editor.outboundKind, .proxy)
+        XCTAssertEqual(editor.timeZoneSource, .proxy)
+        XCTAssertEqual(editor.languageSource, .system, "自动语言跟随生效时区")
+        XCTAssertTrue(original.spi.contains([.fontAllowlist, .engineTimeZone, .safariAPIs]))
+        XCTAssertEqual(original.resolvedLanguages(proxyTimeZone: "America/Los_Angeles"), ["en-US", "en"])
+        XCTAssertEqual(original.resolvedLanguages(proxyTimeZone: "Asia/Tokyo"), ["ja-JP", "ja"])
+        XCTAssertNil(original.timeZoneIdentifier)
         editor.name = "My Mac"
         editor.outboundKind = .direct
         let edited = try editor.profile(original: original)
@@ -25,6 +31,53 @@ final class ManagedProfileTests: XCTestCase {
         XCTAssertEqual(try workspace.profiles.all(), [refreshed])
         XCTAssertTrue(try workspace.proxies.all().isEmpty)
         XCTAssertThrowsError(try workspace.controllerProfile(id: id, name: "device", port: 0))
+    }
+
+    func testLegacyManagedRegionMigratesOnceAndRespectsAnExplicitReturnToSystem() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let workspace = SafarierWorkspace(root: root)
+        let id = UUID()
+        let old = try workspace.controllerProfile(id: id, name: "device", port: 1081, initialDeviceModel: MacDeviceModel.macBookAir13M2.id)
+        let file = root.appendingPathComponent("profiles.json")
+        var record = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(old)) as? [String: Any])
+        record.removeValue(forKey: "managedRegionVersion")
+        record["followProxyTimeZone"] = false
+        record["languages"] = ["zh-CN"]
+        record["spi"] = ["tz"]
+        let legacy = try JSONSerialization.data(withJSONObject: ["version": 3, "records": [record]])
+        try legacy.write(to: file)
+
+        let migrated = try XCTUnwrap(workspace.profiles.record(id: id))
+        XCTAssertTrue(migrated.followProxyTimeZone)
+        XCTAssertEqual(migrated.resolvedLanguages(proxyTimeZone: "America/Los_Angeles"), ["zh-CN"])
+        XCTAssertEqual(migrated.deviceModel, old.deviceModel)
+        XCTAssertEqual(migrated.spi, [.engineTimeZone])
+        XCTAssertEqual(try Data(contentsOf: file), legacy, "读取设置时不写文件")
+        var editor = ProfileEditorValues(original: migrated)
+        editor.timeZoneSource = .system
+        try workspace.profiles.update(editor.profile(original: migrated))
+        let refreshed = try workspace.controllerProfile(id: id, name: "default", port: 6253)
+        XCTAssertFalse(refreshed.followProxyTimeZone)
+        XCTAssertNil(refreshed.timeZoneIdentifier)
+        XCTAssertEqual(refreshed.languages, ["zh-CN"])
+        XCTAssertEqual(refreshed.managedPort, 6253)
+    }
+
+    func testMigrationKeepsCustomRegionAndDoesNotChangeOrdinaryProfiles() throws {
+        let id = UUID()
+        let profile = Profile(id: id, name: "independent", mode: .persistent, proxyID: id)
+        let data = try JSONEncoder().encode(profile)
+        XCTAssertEqual(try JSONDecoder().decode(Profile.self, from: data), profile)
+        var record = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertNil(record["managedRegionVersion"])
+        record["managedPort"] = 6253
+        record["timeZoneIdentifier"] = "Europe/Paris"
+        record["followProxyLanguages"] = true
+        let migrated = try JSONDecoder().decode(Profile.self, from: JSONSerialization.data(withJSONObject: record))
+        XCTAssertFalse(migrated.followProxyTimeZone)
+        XCTAssertEqual(migrated.timeZoneIdentifier, "Europe/Paris")
+        XCTAssertTrue(migrated.followProxyLanguages)
     }
 
     func testInitialModelAppliesOnlyToNewControllerProfiles() throws {
