@@ -1168,8 +1168,8 @@ final class BrowserWebView: WKWebView {
     // right click always supersedes a pending managed click on the same view.
     private var managedMenuUntil: TimeInterval = 0
 
-    func managedRightMouseDown(with event: NSEvent) {
-        managedMenuUntil = event.timestamp + 2
+    func managedRightMouseDown(with event: NSEvent, dismissMenuWithin interval: TimeInterval) {
+        managedMenuUntil = interval > 0 ? event.timestamp + interval : 0
         super.rightMouseDown(with: event)
     }
 

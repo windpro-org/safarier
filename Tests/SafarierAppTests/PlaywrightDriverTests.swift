@@ -28,6 +28,34 @@ final class PlaywrightDriverTests: XCTestCase {
         XCTAssertThrowsError(try PlaywrightDriver.keySpec("Unsupported"))
     }
 
+    func testManagedMenuIntervalIsPerViewAndConsumedOnlyOnce() throws {
+        _ = NSApplication.shared
+        let view = BrowserWebView(frame: .zero, configuration: WKWebViewConfiguration())
+        let other = BrowserWebView(frame: .zero, configuration: WKWebViewConfiguration())
+        func event(age: TimeInterval = 0) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.mouseEvent(with: .rightMouseDown, location: .zero, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime - age, windowNumber: 0,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        }
+        func keepsMenu(_ target: BrowserWebView) throws -> Bool {
+            let menu = NSMenu()
+            target.willOpenMenu(menu, with: try event())
+            return menu.items.contains { $0.identifier == BrowserContextMenu.Added.pageActions }
+        }
+
+        view.managedRightMouseDown(with: try event(age: 3), dismissMenuWithin: 10)
+        XCTAssertTrue(try keepsMenu(other))
+        XCTAssertFalse(try keepsMenu(view))
+        XCTAssertTrue(try keepsMenu(view))
+        view.managedRightMouseDown(with: try event(age: 3), dismissMenuWithin: 2)
+        XCTAssertTrue(try keepsMenu(view))
+        view.managedRightMouseDown(with: try event(), dismissMenuWithin: 0)
+        XCTAssertTrue(try keepsMenu(view))
+        view.managedRightMouseDown(with: try event(), dismissMenuWithin: 10)
+        view.rightMouseDown(with: try event())
+        XCTAssertTrue(try keepsMenu(view))
+    }
+
     func testContextChangesDoNotHideSelectorErrors() {
         let code = WKError.javaScriptExceptionOccurred.rawValue
         XCTAssertTrue(PlaywrightDriver.contextChanged(NSError(domain: WKErrorDomain, code: code)))

@@ -1105,6 +1105,10 @@
 "请重新选择出站方式。" = "Select an outbound route again.";
 "请选择容器网络。" = "Choose a container network.";
 "代理由 MCP 控制器分配，请通过 MCP 启动此环境。" = "The MCP controller assigns the proxy. Start this profile through MCP.";
+"MCP 自动化配置" = "MCP Automation";
+"原生右键菜单自动关闭时限" = "Context Menu Dismissal Window";
+"%@ 秒" = "%@ s";
+"MCP 右键或按住 Control 左击后，自动收起时限内弹出的第一个原生菜单。默认 2 秒，设为 0 可停用。下次启动环境时生效。" = "After an MCP right-click or Control-click, dismiss the first native menu that opens within this time. The default is 2 seconds. Set to 0 to leave menus open. Changes apply the next time the profile starts.";
 "使用本机系统网络设置。" = "Use this Mac’s network settings.";
 "临时容器随环境启停。代理不可用时停止加载。" = "The temporary container runs while this profile is open. Loading stops if the proxy fails.";
 "请重新配置代理。" = "Reconfigure the proxy.";

@@ -167,7 +167,8 @@ extension PlaywrightDriver {
             let button = p["button"] as? String ?? "left"
             switch button == "left" && flags.contains(.control) ? "right" : button {
             case "right":
-                view.managedRightMouseDown(with: try mouse(.rightMouseDown, n, 1))
+                view.managedRightMouseDown(with: try mouse(.rightMouseDown, n, 1),
+                                           dismissMenuWithin: session.profile.managedMenuInterval)
                 if delay > 0 { try await inputDelay(delay, view: view, window: window) }
                 view.rightMouseUp(with: try mouse(.rightMouseUp, n))
             case "middle":

@@ -4,6 +4,57 @@ import SafarierCore
 
 @MainActor
 final class ManagedProfileTests: XCTestCase {
+    func testMenuIntervalFollowsEditorSaveResetAndControllerReconnect() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let workspace = SafarierWorkspace(root: root)
+        let first = try workspace.controllerProfile(id: UUID(), name: "first", port: 1081)
+        let second = try workspace.controllerProfile(id: UUID(), name: "second", port: 1082)
+        let model = ManagerModel(workspace: workspace)
+        let editor = model.editor(for: first)
+        XCTAssertEqual(editor.values.managedMenuInterval, 2)
+        editor.values.managedMenuInterval = 10
+        XCTAssertTrue(editor.hasChanges)
+        XCTAssertEqual(try workspace.profiles.record(id: first.id), first)
+        editor.reset(to: first)
+        XCTAssertFalse(editor.hasChanges)
+        XCTAssertEqual(editor.values.managedMenuInterval, 2)
+
+        for seconds in [3.5, 0, 10, 2] {
+            editor.values.managedMenuInterval = seconds
+            let saved = await editor.save(using: model, selectSavedProfile: false)
+            XCTAssertTrue(saved)
+            XCTAssertFalse(editor.hasChanges)
+            XCTAssertEqual(try workspace.profiles.record(id: first.id)?.managedMenuInterval, seconds)
+            XCTAssertEqual(try workspace.profiles.record(id: second.id), second)
+        }
+        editor.values.managedMenuInterval = 0.5
+        let saved = await editor.save(using: model, selectSavedProfile: false)
+        XCTAssertTrue(saved)
+        let reopened = try workspace.controllerProfile(id: first.id, name: "first", port: 1083)
+        XCTAssertEqual(reopened.managedMenuInterval, 0.5)
+        XCTAssertEqual(reopened.managedProxy?.port, 1083)
+        XCTAssertEqual(first.managedMenuInterval, 2, "已启动环境继续使用原有配置")
+    }
+
+    func testOldManagedRecordsUseTwoSecondsAndOrdinaryProfilesOmitMenuSettings() throws {
+        let id = UUID()
+        let ordinary = Profile(id: id, name: "ordinary", mode: .persistent, proxyID: id)
+        var form = ProfileEditorValues(original: ordinary)
+        form.managedMenuInterval = 0
+        let saved = try form.profile(original: ordinary)
+        XCTAssertEqual(saved, ordinary)
+        var record = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(saved)) as? [String: Any])
+        XCTAssertNil(record["managedMenuInterval"])
+        record["managedPort"] = 1081
+        for value in [nil, -1, 10.5, 0.25, "invalid"] as [Any?] {
+            record["managedMenuInterval"] = value
+            let profile = try JSONDecoder().decode(Profile.self, from: JSONSerialization.data(withJSONObject: record))
+            XCTAssertEqual(profile.managedMenuInterval, 2)
+            XCTAssertTrue(profile.isManaged)
+        }
+    }
+
     func testControllerRefreshPreservesEditsAndLocksProxy() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

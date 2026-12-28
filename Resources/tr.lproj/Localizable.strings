@@ -1096,6 +1096,10 @@
 "请重新选择出站方式。" = "Çıkış yolunu yeniden seçin.";
 "请选择容器网络。" = "Bir konteyner ağı seçin.";
 "代理由 MCP 控制器分配，请通过 MCP 启动此环境。" = "Proxy sunucusunu MCP denetleyicisi atar. Bu profili MCP üzerinden başlatın.";
+"MCP 自动化配置" = "MCP Otomasyonu";
+"原生右键菜单自动关闭时限" = "Bağlam Menüsünü Otomatik Kapatma Süresi";
+"%@ 秒" = "%@ sn";
+"MCP 右键或按住 Control 左击后，自动收起时限内弹出的第一个原生菜单。默认 2 秒，设为 0 可停用。下次启动环境时生效。" = "MCP ile sağ tıkladığınızda veya Control tuşunu basılı tutarak tıkladığınızda, bu süre içinde açılan ilk sistem menüsü otomatik olarak kapanır. Varsayılan süre 2 saniyedir. Otomatik kapatmayı devre dışı bırakmak için 0 seçin. Değişiklikler profilin bir sonraki açılışında geçerli olur.";
 "使用本机系统网络设置。" = "Bu Mac’in ağ ayarlarını kullanın.";
 "临时容器随环境启停。代理不可用时停止加载。" = "Geçici konteyner profil açıkken çalışır. Proxy kullanılamazsa yükleme durur.";
 "请重新配置代理。" = "Proxy sunucusunu yeniden yapılandırın.";
