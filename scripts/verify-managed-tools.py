@@ -50,8 +50,21 @@ PAGES = {
         <div id=clearable contenteditable onkeydown="event.preventDefault()"
              oninput="this.dataset.edits=Number(this.dataset.edits||0)+1">original</div>
         <div id=custom contenteditable>initial</div>
+        <div id=structured contenteditable><p>initial</p></div>
+        <div id=mismatch contenteditable onbeforeinput="event.preventDefault();this.textContent='other'">original</div>
         <div id=refuse contenteditable onbeforeinput="event.preventDefault()">original</div>
         <script>
+          window.structuredEdits=0;
+          structured.onbeforeinput=e=>{
+            e.preventDefault();
+            structuredEdits++;
+            const lines=e.data.split(String.fromCharCode(10));
+            structured.replaceChildren(...lines.map(line=>{
+              const p=document.createElement('p');
+              p.textContent=line+String.fromCharCode(8203);
+              return p;
+            }));
+          };
           window.customEdits=0;
           custom.onbeforeinput=e=>{
             e.preventDefault();
@@ -306,10 +319,18 @@ async def verify(client, origins, folder):
         actual = await read("((e)=>e.value ?? e.textContent)(document.querySelector(arg))", selector)
         assert actual == expected, (selector, actual, expected)
     assert await read("edits") == 1
-    for value in ("Message", ""):
+    for value in ("Message", "Message", ""):
         await call("type", selector="#custom", value=value, timeout=1500)
         assert await read("custom.textContent") == value
-    assert await read("customEdits") == 2
+    assert await read("customEdits") == 3
+    # Replacing the selected paragraph may replace the only child of the same editing host.
+    await call("type", selector="#structured p", value="one  part", timeout=1500)
+    assert await read("structured.textContent") == "one  part\u200b"
+    await call("type", selector="#structured", value="one\ntwo", timeout=1500)
+    assert await read("Array.from(structured.children,p=>p.textContent)") == ["one\u200b", "two\u200b"]
+    assert await read("structuredEdits") == 2
+    await call("type", selector="#mismatch", value="requested", timeout=400, error=True)
+    assert await read("mismatch.textContent") == "other"
     for value in ("original", "different", ""):
         await call("type", selector="#refuse", value=value, timeout=400, error=True)
     assert await read("refuse.textContent") == "original"
@@ -347,6 +368,15 @@ async def verify(client, origins, folder):
     assert await read("feed.scrollLeft") == 80
     await call("select_page", page_id=other["page_id"])
     assert await read("[feed.scrollTop,feed.scrollLeft,wheels]") == [0, 0, 0]
+    await read("""(() => {
+        window.closeAttempts = 0;
+        window.addEventListener("beforeunload", e => { closeAttempts++; e.preventDefault() }, {once:true});
+        return true;
+    })()""")
+    await call("close_page", page_id=other["page_id"], run_before_unload=True)
+    assert other["page_id"] in [p["page_id"] for p in await call("list_pages")]
+    await call("select_page", page_id=other["page_id"])
+    assert await read("closeAttempts") == 1
     await call("close_page", page_id=other["page_id"])
     await call("select_page", page_id=task["page_id"])
     for path in ("/pending", "/ask"):

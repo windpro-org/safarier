@@ -78,15 +78,17 @@ extension PlaywrightDriver {
             if (result !== 'needsinput' || host !== host.getRootNode().activeElement) return null;
             const text = field instanceof HTMLInputElement ? p.value.replace(/[\\r\\n]/g, '') : p.value;
             // An empty rich editor may keep a single placeholder line break.
-            const empty = () => field.isContentEditable
-                ? !field.textContent && !field.querySelector(':not(p,div,span,br)') && field.querySelectorAll('br').length <= 1
-                : !field.value;
-            if (!text && empty()) return {};
+            const empty = node => node.isContentEditable
+                ? !node.textContent && !node.querySelector(':not(p,div,span,br)') && node.querySelectorAll('br').length <= 1
+                : !node.value;
+            if (!text && empty(field)) return {};
 
-            // Some editors cancel beforeinput and apply the edit themselves. Only accept
-            // that path when the requested replacement actually changed the same editor.
-            const initial = field.isContentEditable ? field.innerText : null;
-            let input = false, before;
+            // Editors that cancel beforeinput may re-render identical text or replace
+            // a paragraph. Only use the whole host when the selection was its sole child.
+            const scope = field.parentElement === host && host.childNodes.length === 1 ? host : field;
+            let input = false, before, changed = false;
+            const changes = field.isContentEditable ? new MutationObserver(() => { changed = true; }) : null;
+            const normalize = value => value.replace(/\\u200b/g, '').replace(/\\s+/g, ' ');
             function observe(e) {
                 if (!e.isTrusted) return;
                 if (e.type === 'input') input = true;
@@ -95,16 +97,25 @@ extension PlaywrightDriver {
             const record = {
                 accepted() {
                     if (input) return true;
-                    if (!before?.defaultPrevented || !field.isConnected || initial === text) return false;
-                    return text ? field.innerText === text : empty();
+                    if (!before?.defaultPrevented || !changed || !host.isConnected) return false;
+                    const current = field.isConnected ? field : scope;
+                    if (!host.contains(current) || !current.isContentEditable) return false;
+                    if (!text) return empty(current);
+                    const rendered = current.innerText;
+                    const expected = normalize(text);
+                    return rendered === text || (expected !== '' && normalize(rendered) === expected);
                 },
                 dispose() {
+                    changes?.disconnect();
                     host.removeEventListener('beforeinput', observe, true);
                     host.removeEventListener('input', observe, true);
                     delete globalThis[token];
                 }
             };
-            if (initial !== null) host.addEventListener('beforeinput', observe, true);
+            if (changes) {
+                changes.observe(scope, {subtree:true, childList:true, characterData:true});
+                host.addEventListener('beforeinput', observe, true);
+            }
             host.addEventListener('input', observe, true);
             globalThis[token] = record;
             return {insert:text};
