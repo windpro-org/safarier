@@ -133,6 +133,15 @@ async def verify_clipping(page):
     else:
         raise AssertionError("An obstructed button was reported as clickable")
     assert await page.evaluate("hits") == ["outside", "outside", "icon", "icon"]
+    await page.evaluate("""() => {
+        cover.style.left = '200px';
+        cover.style.width = '360px';
+        cover.onclick = () => hits.push('cover');
+    }""")
+    for selector in ("#outside", "#icon"):
+        await page.hover(selector, force=True, timeout=1500)
+        await page.click(selector, force=True, timeout=1500)
+    assert await page.evaluate("hits.slice(4)") == ["cover", "cover"]
 
 
 async def verify_input_interruption(context, operation):

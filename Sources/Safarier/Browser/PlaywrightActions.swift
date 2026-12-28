@@ -99,7 +99,10 @@ extension PlaywrightDriver {
         const x = p.position ? b.left + el.clientLeft + p.position.x : (left+right)/2;
         const y = p.position ? b.top + el.clientTop + p.position.y : (top+bottom)/2;
         if (x < left || x >= right || y < top || y >= bottom) return null;
-        return force || lib.expectHitTarget({x,y}, el)==='done' ? {x,y} : null;
+        if (force || lib.expectHitTarget({x,y}, el)==='done') return {x,y};
+        // An overlay changes the top hit, but not the target's visible geometry.
+        // A forced action still goes to the actual frontmost element at this point.
+        return p.force && document.elementsFromPoint(x,y).some(node => el.contains(node)) ? {x,y} : null;
     };
     // Prefer WebKit's actual hit over inferred clips. Only search for a clipped
     // portion if the viewport point misses, even when the action is forced.
