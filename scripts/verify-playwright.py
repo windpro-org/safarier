@@ -76,6 +76,36 @@ async def verify_region(config, site):
         await session.__aexit__()
 
 
+async def verify_clipping(page):
+    await page.evaluate("""() => {
+        document.body.innerHTML = `<style>body{overflow:hidden;height:12px;margin:0}</style>
+            <div style="position:fixed;z-index:1;left:300px;top:220px"><button id=modal>Dismiss</button></div>
+            <div style="height:80px"></div><button id=flow>Account</button>
+            <div style="position:relative;height:310px">
+                <div style="overflow:hidden;width:20px;height:20px">
+                    <button id=absolute style="position:absolute;left:140px;top:60px">Action</button>
+                    <button id=fixed style="position:fixed;left:530px;top:60px">Menu</button>
+                </div>
+            </div>
+            <div style="transform:translateZ(0);overflow:auto;width:120px;height:66px">
+                <button id=clipped style="position:fixed;top:47px;height:44px">Item</button>
+            </div>`;
+        window.hits = [];
+        document.querySelectorAll('button').forEach(button => {
+            button.onmouseover = () => button.setAttribute('data-over', 'yes');
+            button.onclick = () => hits.push(button.id);
+        });
+    }""")
+    # The final button's center is clipped by its transformed containing block.
+    for name in ("modal", "flow", "absolute", "fixed", "clipped"):
+        selector = "#" + name
+        await page.hover(selector, timeout=1500)
+        await page.wait_for_selector(selector + "[data-over]", timeout=1500)
+        await page.click(selector, timeout=1500)
+        await page.click(selector, force=True, timeout=1500)
+        assert await page.evaluate("hits.splice(0)") == [name, name]
+
+
 async def verify():
     with tempfile.TemporaryDirectory() as root:
         os.environ["SAFARIER_HOME"] = root
@@ -103,6 +133,7 @@ async def verify():
                 response = await page.goto(url, timeout=10000)
                 assert response.ok and await page.title() == fixture["TITLE"]
                 assert fixture["SITE"] in fixture["proxied"]
+                await verify_clipping(page)
                 arg = {"text": "hello", "values": [1, False, 2.3]}
                 assert await page.evaluate("arg => ({arg, ok:true})", arg) == dict(arg=arg, ok=True)
                 await page.evaluate("""() => {

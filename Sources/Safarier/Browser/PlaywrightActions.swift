@@ -88,12 +88,24 @@ extension PlaywrightDriver {
     const b = el.getBoundingClientRect();
     let left = Math.max(b.left,0), right = Math.min(b.right,innerWidth);
     let top = Math.max(b.top,0), bottom = Math.min(b.bottom,innerHeight);
-    // getBoundingClientRect ignores clipping by scrolling ancestors.
-    const parent = node => node.assignedSlot || node.parentElement || node.getRootNode().host;
-    for (let node=parent(el); node && node!==document.documentElement; node=parent(node)) {
+    // Out-of-flow boxes escape overflow clips between them and their containing
+    // block. Let WebKit resolve the block, including transformed fixed ancestors.
+    const clipParent = node => {
+        const position = getComputedStyle(node).position;
+        if (node instanceof HTMLElement && (position==='fixed' || position==='absolute'))
+            return node.offsetParent;
+        return node.assignedSlot || node.parentElement || node.getRootNode().host;
+    };
+    for (let node=clipParent(el); node && node!==document.documentElement; node=clipParent(node)) {
         const style = getComputedStyle(node);
         if (style.display==='contents' || style.display==='inline') continue;
         if (style.overflowX==='visible' && style.overflowY==='visible') continue;
+        if (node===document.body) {
+            // Propagated body overflow clips the viewport, already intersected above.
+            const root = getComputedStyle(document.documentElement);
+            if (root.overflowX==='visible' && root.overflowY==='visible' &&
+                root.contain==='none' && style.contain==='none') break;
+        }
         const rect = node.getBoundingClientRect();
         if (style.overflowX!=='visible') {
             const scale = rect.width / (node.offsetWidth || rect.width || 1);
