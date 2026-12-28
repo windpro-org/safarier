@@ -25,7 +25,7 @@ worker = importlib.import_module("mcp-controller.service.supervisors.camoufox_wo
 fixture = runpy.run_path(str(Path(__file__).with_name("smoke-test-package.py")))
 TOOLS = set("""
     list_pages select_page close_page navigate go_back go_forward click type press_key
-    scroll evaluate wait_for_selector wait screenshot storage_state upload download new_page
+    scroll evaluate wait_for_selector wait screenshot storage_state upload download new_page mouse_move
 """.split())
 SLOT = "art-" + "1" * 32
 URI = f"artifact://{SLOT}/"
@@ -54,7 +54,10 @@ PAGES = {
         <div id=feed style="margin-left:200px;overflow:auto;height:160px;width:300px">
           <div style="height:2000px;width:900px">Row</div>
         </div><script>
-          window.clicks=0; window.wheels=0;
+          window.clicks=window.wheels=window.presses=window.drags=0;
+          window.lastMove=null;
+          feed.onmousemove=e=>{lastMove=[e.clientX,e.clientY,e.buttons,e.isTrusted]};
+          document.onmousedown=()=>presses++; document.ondragstart=()=>drags++;
           feed.onclick=()=>clicks++; feed.onwheel=()=>wheels++;
         </script>""",
     "/ask": """
@@ -132,8 +135,11 @@ class Site(fixture["Site"]):
 
 
 async def verify(client, origins, folder):
-    tools = {tool.name for tool in (await client.list_tools()).tools}
-    assert TOOLS <= tools, TOOLS - tools
+    tools = {tool.name: tool.inputSchema for tool in (await client.list_tools()).tools}
+    assert TOOLS <= tools.keys(), TOOLS - tools.keys()
+    assert set(tools["scroll"]["properties"]) == {"delta_x", "delta_y"}
+    assert tools["scroll"]["required"] == ["delta_x", "delta_y"]
+    assert tools["mouse_move"]["required"] == ["x", "y"]
     seen = set()
 
     async def call(name, *, error=False, **args):
@@ -164,9 +170,15 @@ async def verify(client, origins, folder):
     async def visible(selector):
         assert (await call("wait_for_selector", selector=selector, strict=True, timeout=2000))["element_ref"]
 
-    async def wheel(delta):
+    async def aim():
         xy = await read("((b)=>({x:b.left+80,y:b.top+80}))(feed.getBoundingClientRect())")
-        await call("scroll", delta_x=0, delta_y=delta, **xy)
+        assert await call("mouse_move", **xy) is None
+        await call("wait", timeout=120)
+        assert await read("feed.contains(document.elementFromPoint(arg.x,arg.y)) && feed.matches(':hover')", xy)
+        return xy
+
+    async def wheel(delta):
+        assert await call("scroll", delta_x=0, delta_y=delta) is None
         await call("wait", timeout=240)
         return await read("feed.scrollTop")
 
@@ -230,8 +242,22 @@ async def verify(client, origins, folder):
         await call("wait", timeout=120)
         assert await read("menus") == count
     await goto("/list")
-    await call("scroll", delta_x=0, delta_y=140, x=200, error=True)
+    await call("mouse_move", x=20, y=40)
+    xy = await aim()
+    assert await read("lastMove") == [xy["x"], xy["y"], 0, True]
+    for invalid in [dict(x=0), dict(x=-1, y=40), dict(x=10, y=10, steps=0), dict(x=10, y=10, steps=1001)]:
+        await call("mouse_move", error=True, **invalid)
+    await call("scroll", delta_y=10, error=True)
+    await call("scroll", delta_x=0, delta_y=140, x=100, y=40, error=True)
+    await call("wait", timeout=180)
+    assert await read("[clicks,presses,drags,wheels,feed.scrollTop,scrollY]") == [0] * 6
     assert await wheel(160) == 160
+    # Moving on another page must not displace the first page's cursor.
+    other = await call("new_page")
+    await goto("/list")
+    await call("mouse_move", x=20, y=40, steps=2)
+    await call("close_page", page_id=other["page_id"])
+    await call("select_page", page_id=task["page_id"])
     assert await wheel(-100) == 60
     assert await read("[clicks,wheels,scrollY]") == [0, 2, 0]
     await call("scroll", delta_x=80, delta_y=0)
@@ -253,6 +279,7 @@ async def verify(client, origins, folder):
             assert not await read("!!document.querySelector('#end')")
             assert any(p["page_id"] == task["page_id"] for p in await call("list_pages"))
     await visible("#end")
+    await aim()
     for _ in range(8):
         await wheel(140)
     assert await read("feed.scrollTop+feed.clientHeight >= feed.scrollHeight-2 && side.scrollTop===0"
@@ -323,7 +350,7 @@ async def verify(client, origins, folder):
     assert await call("list_pages") == []
     assert (await call("new_page"))["page_id"] != original["page_id"]
     assert TOOLS <= seen
-    print(f"{len(seen)} MCP tools passed, including files, screenshot pixels and offline storage for two origins")
+    print(f"{len(seen)} MCP tools passed, including independent pointer movement, files, screenshots and two-origin storage")
 
 
 async def run(root):

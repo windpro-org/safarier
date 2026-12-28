@@ -99,25 +99,50 @@ extension PlaywrightDriver {
         default: break
         }
         let id = ObjectIdentifier(view)
-        if let x = p["x"] as? Double, let y = p["y"] as? Double {
-            let zoom = view.pageZoom
-            let next = NSPoint(x: x * zoom, y: y * zoom)
-            guard view.bounds.contains(next) else { throw Failure("Pointer outside viewport") }
-            cursors[id] = next
+        let start = cursors[id] ?? .zero
+        func windowPoint(_ pos: NSPoint) -> NSPoint {
+            view.convert(NSPoint(x: pos.x, y: view.isFlipped ? pos.y : view.bounds.height - pos.y), to: nil)
         }
-        let pos = cursors[id] ?? .zero
-        let point = view.convert(NSPoint(x: pos.x, y: view.isFlipped ? pos.y : view.bounds.height - pos.y), to: nil)
-        if method == "mouseWheel" { return try wheel(view, point, p) }
+        if method == "mouseWheel" { return try wheel(view, windowPoint(start), p) }
+        guard let x = p["x"] as? Double, let y = p["y"] as? Double else { throw Failure("Missing pointer position") }
+        let target = NSPoint(x: x * view.pageZoom, y: y * view.pageZoom)
+        guard view.bounds.contains(target) else { throw Failure("Pointer outside viewport") }
         let flags = try Self.modifiers(p["modifiers"] as? [String] ?? [])
-        func mouse(_ type: NSEvent.EventType, _ clicks: Int, _ pressure: Float = 0) throws -> NSEvent {
-            guard let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: flags,
+        func mouse(_ type: NSEvent.EventType, _ clicks: Int, _ pressure: Float = 0,
+                   at pos: NSPoint = target) throws -> NSEvent {
+            guard let event = NSEvent.mouseEvent(with: type, location: windowPoint(pos), modifierFlags: flags,
                 timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
                 context: nil, eventNumber: 1, clickCount: clicks, pressure: pressure)
             else { throw Failure("Mouse event unavailable") }
             return event
         }
+        if method == "mouseMove" {
+            guard let steps = p["steps"] == nil ? 1 : p["steps"] as? Int, (1...1000).contains(steps)
+            else { throw Failure("Invalid mouse move steps") }
+            // In background windows WebKit routes plain mouseMoved only to scrollbars.
+            // Send motion directly to this view, without a preceding mouseDown or a
+            // pressed button. WebKit delivers pointermove/mousemove with buttons == 0.
+            for step in 1...steps {
+                while true {
+                    // A closed window may still own its view while this task is suspended.
+                    guard view.window === window, session.openControllers.contains(where: { $0.webView === view })
+                    else { throw Failure("Page closed") }
+                    guard Date() < deadline else { throw Failure("Mouse move timeout") }
+                    // WebKit reads the system button mask when it builds the DOM event.
+                    if NSEvent.pressedMouseButtons == 0 { break }
+                    try await Task.sleep(for: .milliseconds(16))
+                }
+                let ratio = CGFloat(step) / CGFloat(steps)
+                let pos = step == steps ? target : NSPoint(x: start.x + (target.x - start.x) * ratio,
+                                                         y: start.y + (target.y - start.y) * ratio)
+                view.mouseDragged(with: try mouse(.leftMouseDragged, 0, at: pos))
+                cursors[id] = pos
+                if step < steps { try await Task.sleep(for: .milliseconds(2)) }
+            }
+            return
+        }
+        cursors[id] = target
         view.mouseMoved(with: try mouse(.mouseMoved, 0))
-        if method == "mouseMove" { return }
         window.makeFirstResponder(view)
         for n in 1...count {
             let button = p["button"] as? String ?? "left"

@@ -47,6 +47,36 @@ final class PlaywrightDriverTests: XCTestCase {
                               diagnostics: SPIDiagnostics(), workspace: SafarierWorkspace(root: root))
     }
 
+    func testInvalidMouseMoveLeavesCursorInPlace() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let session = try session(at: root)
+        let driver = PlaywrightDriver(session: session, output: FileHandle.nullDevice)
+        let frame = NSRect(x: 0, y: 0, width: 200, height: 100)
+        let view = BrowserWebView(frame: frame, configuration: session.configuration)
+        let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        defer { window.contentView = nil; window.close() }
+        let start = NSPoint(x: 20, y: 30)
+        driver.cursors[ObjectIdentifier(view)] = start
+        let invalid: [PlaywrightDriver.Message] = [
+            ["x": 5.0], ["x": -1.0, "y": 10.0], ["x": 200.0, "y": 30.0], ["x": 2.0, "y": 100.0],
+            ["x": 5.0, "y": 6.0, "steps": 0], ["x": 5.0, "y": 6.0, "steps": 1001],
+            ["x": 5.0, "y": 6.0, "steps": 1.5]
+        ]
+        for move in invalid {
+            do {
+                try await driver.sendInput(view, "mouseMove", move, Date(timeIntervalSinceNow: 1))
+                XCTFail("Invalid movement accepted")
+            } catch let error as PlaywrightDriver.Failure {
+                XCTAssertTrue(["Missing pointer position", "Pointer outside viewport", "Invalid mouse move steps"]
+                    .contains(error.reason), error.reason)
+            }
+            XCTAssertEqual(driver.cursors[ObjectIdentifier(view)], start)
+        }
+    }
+
     func testStorageOriginsExcludePathsAndRetainSchemeAndPort() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

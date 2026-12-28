@@ -110,6 +110,17 @@ async def verify():
                     document.querySelector('button').onclick = () => document.title = document.querySelector('input').value;
                 }""")
                 await page.wait_for_selector("#field", timeout=4000)
+                await page.evaluate("""() => {
+                    window.motion = [];
+                    document.addEventListener("mousemove", e => motion.push([e.clientX, e.clientY, e.buttons, e.isTrusted]));
+                }""")
+                await page.mouse.move(40, 100)
+                await page.wait_for_timeout(100)
+                await page.mouse.move(160, 160, steps=3)
+                await page.wait_for_timeout(150)
+                events = await page.evaluate("motion")
+                assert events[-4:] == [[40, 100, 0, True], [80, 120, 0, True],
+                                      [120, 140, 0, True], [160, 160, 0, True]], events
                 await page.fill("#field", "Safari")
                 await page.click("button")
                 assert await page.title() == "Safari"
@@ -163,7 +174,19 @@ async def verify():
                 await child.close()
                 second = await context.new_page()
                 assert len(context.pages) == 2
+                await second.wait_for_load_state(timeout=5000)
+                await second.evaluate("""() => {
+                    document.onmousemove = () => { document.body.id = 'moving'; };
+                }""")
+                moving = asyncio.create_task(second.mouse.move(500, 300, steps=1000))
+                await second.wait_for_selector("body#moving", state="attached", timeout=1500)
                 await second.close()
+                try:
+                    await asyncio.wait_for(moving, 1)
+                except Error as error:
+                    assert "closed" in str(error).lower(), error
+                else:
+                    raise AssertionError("Mouse movement continued after closing the page")
                 assert len(context.pages) == 1
 
                 await page.goto(url + "pushed#section", timeout=2500)
