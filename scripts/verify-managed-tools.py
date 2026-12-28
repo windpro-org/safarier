@@ -1,0 +1,310 @@
+"""Opt-in, isolated Safari Worker test. All sites, files and profile data are synthetic."""
+import asyncio
+import base64
+import importlib
+import io
+import json
+import os
+from pathlib import Path
+import runpy
+import secrets
+import socket
+import sys
+import tempfile
+import uuid
+
+import httpx
+from mcp import ClientSession
+from mcp.client.streamable_http import streamablehttp_client
+from PIL import Image
+
+sys.path.insert(0, os.environ["MCP_SERVER_ROOT"])
+os.environ["MCP_BROWSER_ENGINE"] = "safari"
+worker = importlib.import_module("mcp-controller.service.supervisors.camoufox_worker")
+fixture = runpy.run_path(str(Path(__file__).with_name("smoke-test-package.py")))
+TOOLS = set("""
+    list_pages select_page close_page navigate go_back go_forward click type press_key
+    scroll evaluate wait_for_selector wait screenshot storage_state upload download new_page
+""".split())
+SLOT = "art-" + "1" * 32
+URI = f"artifact://{SLOT}/"
+
+PAGES = {
+    "/gate": "<p id=country>192.0.2.7 US</p>",
+    "/stop": "<p id=country>192.0.2.8 FR</p>",
+    "/panel": """
+        <input id=first><script>
+        window.keys=[]; first.onkeydown=e=>keys.push([e.key,e.code,first.selectionStart, first.selectionEnd]);
+        </script><button aria-label="Account" onclick="document.querySelector('aside').hidden=false">Open</button>
+        <aside hidden>Panel</aside><button disabled>Unavailable</button>""",
+    "/list": """
+        <div id=feed style="margin-left:200px;overflow:auto;height:160px;width:300px">
+          <div style="height:2000px;width:900px">Row</div>
+        </div><script>
+          window.clicks=0; window.wheels=0;
+          feed.onclick=()=>clicks++; feed.onwheel=()=>wheels++;
+        </script>""",
+    "/ask": """
+        <style>
+          #modal{position:fixed;inset:0;background:silver;z-index:2}
+          #editor{border:1px solid;width:540px;height:74px}
+          #side,#feed{overflow:auto;width:300px;height:160px}
+          #side{float:left} #feed{margin-left:330px}
+        </style>
+        <div id=modal><button onclick="this.parentElement.remove()">Dismiss</button></div>
+        <div contenteditable id=editor>stale text</div>
+        <button disabled id=send>Send</button><span id=echo></span>
+        <div id=side><div style="height:1200px"></div></div><div id=feed></div>
+        <script>
+          window.inputs=window.before=window.submits=0;
+          editor.onbeforeinput=()=>before++;
+          editor.oninput=()=>{inputs++; send.disabled=false};
+          send.onclick=()=>{
+            submits++; echo.innerText=editor.innerText;
+            setTimeout(()=>feed.innerHTML='<div style="height:1250px">Answer</div><div id=end>Done</div>',250);
+          };
+        </script>""",
+    "/files": """
+        <input id=chooser hidden type=file multiple><a download href="/sample">Download</a>
+        <script>
+          window.clicks=0; chooser.onclick=()=>clicks++;
+          chooser.onchange=async e=>{
+            window.result=null;
+            const files=Array.from(e.target.files);
+            await new Promise(ok=>setTimeout(ok,150));
+            window.result=await Promise.all(files.map(async f=>[f.name,f.type,await f.text()]));
+          }
+        </script>""",
+    "/storage": """
+        <p>Preparing</p><script>
+          localStorage.setItem("port", location.port);
+          const done = name=>new Promise(resolve=>{
+            const db=indexedDB.open(name,1);
+            db.onupgradeneeded=()=>db.result.createObjectStore("items");
+            db.onsuccess=()=>{
+              const tx=db.result.transaction("items","readwrite");
+              tx.objectStore("items").put(location.port,1);
+              tx.oncomplete=()=>{db.result.close();resolve()};
+            }
+          });
+          Promise.all([done('first'),done('second')]).then(()=>document.querySelector('p').id='ready');
+        </script>""",
+    "/photo": """
+        <style>body{margin:0} #mark{height:50px;background:red}
+        footer{margin-top:2100px;background:blue;height:50px}</style>
+        <div id=mark></div><footer></footer>""",
+}
+PAGES["/pending"] = PAGES["/ask"].replace(",250);", ",60000);")
+
+
+class Site(fixture["Site"]):
+    def do_GET(self):
+        fixture["requests"].append(self.path)
+        file = self.path == "/sample"
+        data = b"fixture" if file else ("<!doctype html><meta charset=utf-8>" + PAGES.get(self.path, "")).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream" if file else "text/html")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("X-Test", "local")
+        if file:
+            self.send_header("Content-Disposition", 'attachment; filename="fixture.txt"')
+        if self.path == "/storage":
+            self.send_header("Set-Cookie", "demo=local; Path=/; HttpOnly; SameSite=Lax")
+        self.end_headers()
+        self.wfile.write(data)
+
+
+async def verify(client, origins, folder):
+    tools = {tool.name for tool in (await client.list_tools()).tools}
+    assert TOOLS <= tools, TOOLS - tools
+    seen = set()
+
+    async def call(name, *, error=False, **args):
+        response = await asyncio.wait_for(client.call_tool(name, arguments=args), 12)
+        assert bool(response.isError) == error, (name, response.content[0].text if response.isError else "expected error")
+        if error:
+            return
+        seen.add(name)
+        if name == "screenshot":
+            return base64.b64decode(response.content[0].data)
+        if response.structuredContent is not None:
+            data = response.structuredContent
+            data = data["result"] if list(data) == ["result"] else data
+            return json.loads(data) if isinstance(data, str) else data
+        if not response.content:
+            return None
+        return json.loads(response.content[0].text)
+
+    async def read(expr, arg=None):
+        return (await call("evaluate", expression=f"arg => ({{value: ({expr})}})", arg=arg))["value"]
+
+    async def goto(path, origin=0, stage="load"):
+        url = origins[origin] + path
+        response = await call("navigate", url=url, wait_until=stage, timeout=5000)
+        assert response["url"] == url and response["status"] == 200 and response["status_text"] == "OK"
+        assert response["headers"]["x-test"] == "local"
+
+    async def visible(selector):
+        assert (await call("wait_for_selector", selector=selector, strict=True, timeout=2000))["element_ref"]
+
+    async def wheel(delta):
+        xy = await read("((b)=>({x:b.left+80,y:b.top+80}))(feed.getBoundingClientRect())")
+        await call("scroll", delta_x=0, delta_y=delta, **xy)
+        await call("wait", timeout=240)
+        return await read("feed.scrollTop")
+
+    original, = await call("list_pages")
+    task = await call("new_page")
+    assert original["page_id"] != task["page_id"]
+    assert (await call("select_page", page_id=task["page_id"]))["url"] == "about:blank"
+    await goto("/stop")
+    assert (await read("country.innerText")).endswith(" FR")
+    assert "/panel" not in fixture["requests"]
+    await goto("/gate", stage="domcontentloaded")
+    assert (await read("country.innerText")).endswith(" US")
+    for tool, path in [("go_back", "/stop"), ("go_forward", "/gate")]:
+        response = await call(tool, timeout=3000)
+        assert response["status"] == 200 and response["url"].endswith(path), response
+    await goto("/panel", stage="networkidle")
+    await call("press_key", key="Tab")
+    await call("wait", timeout=120)
+    assert await read("document.activeElement.id") == "first"
+    await call("type", selector="#first", value="one", strict=True)
+    await call("press_key", selector="#first", key="End")
+    await call("press_key", selector="#first", key="x", delay=20)
+    await call("wait", timeout=120)
+    assert await read("first.value") == "onex", await read("[first.value,keys,first.selectionStart]")
+    await call("type", selector="#first", value="", timeout=1500)
+    await call("click", selector="button", strict=True, error=True)
+    await call("click", selector="button:disabled", timeout=200, error=True)
+    button = 'role=button[name="Account"]'
+    await call("click", selector=button, trial=True, timeout=2000)
+    assert await call("wait_for_selector", selector="aside", state="hidden", timeout=500) is None
+    await call("click", selector=button, timeout=2000)
+    await visible("aside")
+    assert (await call("screenshot")).startswith(b"\x89PNG")
+    await goto("/list")
+    await call("scroll", delta_x=0, delta_y=140, x=200, error=True)
+    assert await wheel(160) == 160
+    assert await wheel(-100) == 60
+    assert await read("[clicks,wheels,scrollY]") == [0, 2, 0]
+    await call("scroll", delta_x=80, delta_y=0)
+    await call("wait", timeout=200)
+    assert await read("feed.scrollLeft") == 80
+    for path in ("/pending", "/ask"):
+        await goto(path)
+        await call("click", selector="#editor", timeout=200, error=True)
+        await call("click", selector="text=Dismiss", timeout=2000)
+        assert await call("wait_for_selector", selector="#modal", state="detached") is None
+        await call("click", selector="#editor", timeout=2000)
+        question = "How can I test a small function?"
+        await call("type", selector="#editor", value=question, timeout=2000)
+        assert await read("[editor.innerText===arg,inputs,before,!send.disabled]", question) == [True, 1, 1, True]
+        await call("click", selector="#send", timeout=2000)
+        await call("wait", timeout=460)
+        assert await read("[echo.innerText===arg,submits]", question) == [True, 1]
+        if path == "/pending":
+            assert not await read("!!document.querySelector('#end')")
+            assert any(p["page_id"] == task["page_id"] for p in await call("list_pages"))
+    await visible("#end")
+    for _ in range(8):
+        await wheel(140)
+    assert await read("feed.scrollTop+feed.clientHeight >= feed.scrollHeight-2 && side.scrollTop===0"
+                      " && end.getBoundingClientRect().bottom <= feed.getBoundingClientRect().bottom+2")
+    print("Task page, gate, account panel, nested scrolling and single submission passed", flush=True)
+
+    await goto("/files")
+    target = folder / SLOT / "input" / "sample.txt"
+    target.parent.mkdir(parents=True)
+    target.write_bytes(b"hello")
+    payload = dict(name="b.txt", mimeType="text/custom", buffer="dHdv")
+    for files, expected in [
+        (URI+"sample.txt", [["sample.txt", "text/plain", "hello"]]),
+        ([], []),
+        (payload, [["b.txt", "text/custom", "two"]]),
+        ([payload, payload], [["b.txt", "text/custom", "two"]] * 2),
+    ]:
+        await call("upload", selector="#chooser", files=files, timeout=2200)
+        await call("wait", timeout=320)
+        actual = await read("[clicks,result]")
+        assert actual == [0, expected], (actual, expected)
+    output = folder / SLOT / "output"
+    await call("download", selector="a", path=URI+"out.txt")
+    assert (output / "out.txt").read_bytes() == b"fixture"
+    await goto("/photo")
+    data = await call("screenshot", path=URI+"page.jpg", quality=85, clip=dict(x=0,y=0,width=120,height=100))
+    assert data.startswith(b"\xff\xd8") and data == (output / "page.jpg").read_bytes()
+    data = await call("screenshot", full_page=True, scale="css", mask=["#mark"], mask_color="#00ff00",
+                      style="footer { background: #ffff00 }", animations="disabled", caret="hide")
+    image = Image.open(io.BytesIO(data)).convert("RGB")
+    pixels = [image.getpixel((12, y)) for y in (10, 2180)]
+    assert image.height == 2200 and all(abs(a-b) < 10 for actual, expected in zip(pixels, [(0,255,0), (255,255,0)])
+                                        for a, b in zip(actual, expected)), (image.size, pixels)
+    assert await read("scrollY") == 0
+    assert await read("getComputedStyle(document.querySelector('footer')).backgroundColor") == "rgb(0, 0, 255)"
+    for index in range(2):
+        await goto("/storage", origin=index)
+        await visible("#ready")
+    await call("close_page", page_id=task["page_id"], reason="test complete")
+    assert [p["page_id"] for p in await call("list_pages")] == [original["page_id"]]
+    await call("select_page", page_id=task["page_id"], error=True)
+    requests = list(fixture["requests"])
+    for include in (False, True):
+        state = await call("storage_state", indexed_db=include, path=URI+"state.json")
+        assert json.loads((output / "state.json").read_text()) == state
+        assert {entry["origin"] for entry in state["origins"]} == set(origins)
+        assert any(c["name"] == "demo" and c["httpOnly"] for c in state["cookies"])
+        for entry in state["origins"]:
+            port = entry["origin"].split(":")[-1]
+            assert entry["localStorage"] == [dict(name="port", value=port)]
+            databases = entry.get("indexedDB", [])
+            assert len(databases) == (2 if include else 0)
+            for db in databases:
+                assert db["stores"][0]["records"] == [{"key": 1, "value": port}]
+    assert requests == fixture["requests"]
+    await call("close_page", page_id=original["page_id"])
+    assert await call("list_pages") == []
+    assert (await call("new_page"))["page_id"] != original["page_id"]
+    assert TOOLS <= seen
+    print(f"{len(seen)} MCP tools passed, including files, screenshot pixels and offline storage for two origins")
+
+
+async def run(root):
+    sites = [fixture["serve"](Site) for _ in range(2)]
+    proxy = fixture["serve"](fixture["Socks"])
+    origins = [f'http://{fixture["SITE"]}:{s.server_address[1]}' for s in sites]
+    os.environ.update(SAFARIER_HOME=str(root), SAFARIER_GEO_RELAUNCHED="1", SAFARIER_GEO_COUNTRY="US",
+                      SAFARIER_GEO_LANGUAGES="en-US,en", SAFARIER_GEO_TIMEZONE="America/Los_Angeles",
+                      SAFARIER_GEO_SOURCE="lookup:fixture")
+    config = root / "worker.json"
+    config.write_text(json.dumps(dict(engine="safari", mode="visible", profile_id=str(uuid.uuid4()),
+                                      profile_ref="local-test", proxy_port=proxy.server_address[1],
+                                      device_model="macbook-air-13-m2", artifact_dir=str(root / "artifacts"))))
+    worker._broker_mode = True
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        sock.listen()
+        port = sock.getsockname()[1]
+        token = secrets.token_urlsafe(24)
+        server = asyncio.create_task(worker._run(config, None, sock.detach(), token))
+        try:
+            await asyncio.wait_for(worker._ready_context(), 35)
+            async with streamablehttp_client(
+                f"http://127.0.0.1:{port}/mcp", headers={"Authorization": f"Bearer {token}"},
+                httpx_client_factory=lambda **opts: httpx.AsyncClient(trust_env=False, **opts)
+            ) as (reader, writer, _):
+                async with ClientSession(reader, writer) as client:
+                    await client.initialize()
+                    await verify(client, origins, root / "artifacts")
+            assert set(fixture["proxied"]) == {fixture["SITE"]}
+        finally:
+            worker._browser_closed.set()
+            await asyncio.wait_for(server, 12)
+            for service in [proxy, *sites]:
+                service.shutdown()
+                service.server_close()
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as directory:
+        asyncio.run(run(Path(directory)))

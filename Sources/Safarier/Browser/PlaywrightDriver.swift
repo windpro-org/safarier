@@ -11,10 +11,22 @@ final class PlaywrightDriver {
         init(_ reason: String) { self.reason = reason }
     }
 
-    private unowned let session: BrowserSession
+    var selectors = ""
+    var storageScript = ""
+    var origins: Set<String> = []
+    var fileRoot: URL?
+    var downloads: [String: ManagedDownload] = [:]
+    var downloadPages: Set<String> = []
+    var retainedUploadBytes = 0
+    var choices: [ObjectIdentifier: [URL]] = [:]
+    var cursors: [ObjectIdentifier: NSPoint] = [:]
+    var keepsContextOpen = false
+    private var responses: [WKBackForwardListItem: HTTPURLResponse] = [:]
+    unowned let session: BrowserSession
     private let output: FileHandle
     private let writes = DispatchQueue(label: "sh.safarier.playwright.output")
     private var pages: [String: BrowserWindowController] = [:]
+    private var domReady = Set<String>()
     private var reportedURLs: [String: String] = [:]
     private var initialized = false
     private lazy var parser = JSContext()
@@ -82,27 +94,27 @@ final class PlaywrightDriver {
         }
     }
 
-    private func event(_ guid: String, _ method: String, _ params: Message = [:]) {
+    func event(_ guid: String, _ method: String, _ params: Message = [:]) {
         send(["guid": guid, "method": method, "params": params])
     }
 
-    private func create(_ type: String, _ guid: String, _ values: Message = [:], parent: String = "") {
+    func create(_ type: String, _ guid: String, _ values: Message = [:], parent: String = "") {
         event(parent, "__create__", ["type": type, "guid": guid, "initializer": values])
     }
 
-    private func ref(_ guid: String) -> Message { ["guid": guid] }
+    func ref(_ guid: String) -> Message { ["guid": guid] }
 
     private func initialize() {
         create("Tracing", "tracing")
         create("Debugger", "debugger")
         create("APIRequestContext", "request", ["tracing": ref("tracing")])
-        create("BrowserContext", "context", ["options": Message(), "tracing": ref("tracing"),
+        create("BrowserContext", "context", ["safarierProtocol": 2, "options": Message(), "tracing": ref("tracing"),
                "debugger": ref("debugger"), "requestContext": ref("request")])
         initialized = true
         for controller in session.openControllers { opened(controller) }
     }
 
-    private func pageID(_ controller: BrowserWindowController) -> String? {
+    func pageID(_ controller: BrowserWindowController) -> String? {
         pages.first { $0.value === controller }?.key
     }
 
@@ -110,6 +122,7 @@ final class PlaywrightDriver {
         guard initialized, pageID(controller) == nil else { return }
         let id = UUID().uuidString
         pages[id] = controller
+        rememberOrigin(controller.webView.url)
         // WebKit owns popup loads, including the opener and its initial navigation.
         let pending = controller.managedNavigation != nil || controller.deferredURL != nil ||
             (controller.isPopup && controller.webView.url == nil)
@@ -128,6 +141,11 @@ final class PlaywrightDriver {
     func closed(_ controller: BrowserWindowController) {
         guard let id = pageID(controller) else { return }
         pages[id] = nil
+        cursors[ObjectIdentifier(controller.webView)] = nil
+        choices[ObjectIdentifier(controller.webView)] = nil
+        domReady.remove(id)
+        downloadPages.remove(id)
+        trimHistory()
         reportedURLs[id] = nil
         event("page@" + id, "close")
         event("page@" + id, "__dispose__")
@@ -137,6 +155,7 @@ final class PlaywrightDriver {
     func started(_ controller: BrowserWindowController, navigation: WKNavigation?) {
         if let navigation { visits[navigation]?.provisional = true }
         guard let id = pageID(controller) else { return }
+        domReady.remove(id)
         for state in ["commit", "domcontentloaded", "load"] { event("frame@" + id, "loadstate", ["remove": state]) }
     }
 
@@ -154,8 +173,22 @@ final class PlaywrightDriver {
 
     func committed(_ controller: BrowserWindowController) {
         guard let id = pageID(controller) else { return }
+        choices[ObjectIdentifier(controller.webView)] = nil
+        rememberOrigin(controller.webView.url)
+        if let item = controller.webView.backForwardList.currentItem, let response = controller.managedResponse {
+            responses[item] = response
+        }
+        trimHistory()
         reportURL(controller, force: true)
         event("frame@" + id, "loadstate", ["add": "commit"])
+    }
+
+    private func trimHistory() {
+        let items = Set(pages.values.flatMap { tab in
+            let list = tab.webView.backForwardList
+            return list.backList + [list.currentItem].compactMap { $0 } + list.forwardList
+        })
+        responses = responses.filter { items.contains($0.key) }
     }
 
     func terminated(_ controller: BrowserWindowController) {
@@ -168,7 +201,8 @@ final class PlaywrightDriver {
     func loaded(_ controller: BrowserWindowController) {
         reportURL(controller)
         guard let id = pageID(controller) else { return }
-        for state in ["domcontentloaded", "load"] { event("frame@" + id, "loadstate", ["add": state]) }
+        if domReady.insert(id).inserted { event("frame@" + id, "loadstate", ["add": "domcontentloaded"]) }
+        event("frame@" + id, "loadstate", ["add": "load"])
     }
 
     private func receive(_ request: Message) async {
@@ -179,33 +213,60 @@ final class PlaywrightDriver {
             send(["id": id, "result": result])
         } catch {
             let message = (error as? Failure)?.reason ?? error.localizedDescription
-            send(["id": id, "error": ["error": ["name": "Error", "message": message, "stack": ""]]])
+            let name = error is Failure && message.lowercased().contains("timeout") ? "TimeoutError" : "Error"
+            send(["id": id, "error": ["error": ["name": name, "message": message, "stack": ""]]])
         }
     }
 
     private func dispatch(_ guid: String, _ method: String, _ params: Message) async throws -> Message {
         switch method {
         case "initialize" where !initialized:
+            selectors = params["selectors"] as? String ?? ""
+            storageScript = params["storage"] as? String ?? ""
+            guard !selectors.isEmpty, !storageScript.isEmpty, let path = params["fileRoot"] as? String,
+                  path.hasPrefix("/") else { throw Failure("Update the MCP controller for managed protocol 2") }
+            fileRoot = URL(fileURLWithPath: path)
             initialize()
             return ["context": ref("context")]
-        case "updateSubscription", "waitForEventInfo": return [:]
+        case "storageState" where guid == "context":
+            return try await storageState(includeDB: params["indexedDB"] as? Bool == true)
+        case "updateSubscription":
+            if params["event"] as? String == "download", guid.hasPrefix("page@") {
+                let id = String(guid.dropFirst(5))
+                if params["enabled"] as? Bool == true { downloadPages.insert(id) }
+                else { downloadPages.remove(id) }
+            }
+            return [:]
+        case "waitForEventInfo": return [:]
         case "dispose":
             event(guid, "__dispose__")
             return [:]
         case "newPage" where guid == "context":
-            let controller = session.openTab(in: session.frontmostController, url: nil, background: true)
+            keepsContextOpen = false
+            let controller = session.openTab(in: session.frontmostController, url: nil)
             guard let id = pageID(controller) else { throw Failure("Page unavailable") }
             return ["page": ref("page@" + id)]
         default: break
+        }
+        if let download = downloads[guid] {
+            return try await artifact(download, guid: guid, method: method)
         }
         guard let id = guid.split(separator: "@").last, let tab = pages[String(id)] else {
             throw Failure("Unknown channel or unsupported method " + method)
         }
         let view = tab.webView
         let timeout = params["timeout"] as? Double ?? 30_000
+        guard timeout.isFinite && timeout >= 0 else { throw Failure("Invalid timeout") }
         let deadline = timeout == 0 ? Date.distantFuture : Date(timeIntervalSinceNow: timeout / 1000)
         switch method {
         case "close":
+            if params["runBeforeUnload"] as? Bool == true {
+                let accepted = try await view.callAsyncJavaScript(
+                    "return window.dispatchEvent(new Event('beforeunload', {cancelable:true}))",
+                    arguments: [:], in: nil, contentWorld: .defaultClient)
+                guard accepted as? Bool == true else { return [:] }
+            }
+            keepsContextOpen = pages.count == 1
             tab.window.close()
         case "title":
             return ["value": view.title ?? ""]
@@ -213,12 +274,20 @@ final class PlaywrightDriver {
             return try await navigate(tab, method, params, deadline)
         case "evaluateExpression":
             return try await evaluate(view, params)
-        case "click", "fill", "press", "keyboardPress", "waitForSelector", "mouseWheel":
-            return try await interact(view, method, params, deadline, frame: "frame@" + id)
+        case "mouseMove", "mouseWheel", "mouseClick", "keyboardPress", "keyboardInsertText":
+            try await sendInput(view, method, params, deadline)
+        case "click", "fill", "press", "waitForSelector", "setInputFiles", "queryCount",
+             "innerText", "textContent", "getAttribute", "inputValue", "isVisible", "isHidden",
+             "isEnabled", "isDisabled", "isEditable", "isChecked", "focus", "hover":
+            return try await interact(tab, method, params, deadline, frame: "frame@" + id)
         case "waitForTimeout":
-            try await Task.sleep(for: .milliseconds(max(0, params["waitTimeout"] as? Double ?? 0)))
+            let end = Date(timeIntervalSinceNow: (params["waitTimeout"] as? Double ?? 0) / 1000)
+            while end.timeIntervalSinceNow > 0 {
+                guard pageID(tab) != nil else { throw Failure("Page closed") }
+                try await Task.sleep(for: .seconds(min(0.1, end.timeIntervalSinceNow)))
+            }
         case "screenshot":
-            return try await screenshot(view, params)
+            return try await screenshot(view, params, deadline)
         default: throw Failure("Unsupported Safarier method " + method)
         }
         return [:]
@@ -232,7 +301,7 @@ final class PlaywrightDriver {
         var repeatedFragment = false
         let navigation: WKNavigation?
         let waitUntil = p["waitUntil"] as? String ?? "load"
-        guard waitUntil != "networkidle" else { throw Failure("Safarier does not expose networkidle") }
+
         switch method {
         case "goto":
             guard let raw = p["url"] as? String, let url = URL(string: raw),
@@ -250,7 +319,7 @@ final class PlaywrightDriver {
         guard let navigation else { return [:] }
         // isLoading may still be false before WebKit starts a provisional load.
         // A subsequent internal error page must never complete the original visit.
-        let visit = Visit(tab, commitOnly: waitUntil == "commit")
+        let visit = Visit(tab, commitOnly: ["commit", "domcontentloaded"].contains(waitUntil))
         visits[navigation] = visit
         defer { visits[navigation] = nil }
         while visit.result == nil {
@@ -266,7 +335,33 @@ final class PlaywrightDriver {
             try await Task.sleep(for: .milliseconds(20))
         }
         try visit.result?.get()
-        guard let response = tab.managedResponse, let url = response.url?.absoluteString,
+        let received = tab.managedResponse ?? expectedItem.flatMap { responses[$0] }
+        if waitUntil == "domcontentloaded" {
+            while view.isLoading {
+                let ready = try await view.callAsyncJavaScript("return document.readyState !== 'loading'",
+                    arguments: [:], in: nil, contentWorld: .defaultClient)
+                if ready as? Bool == true { break }
+                if Date() > deadline { throw Failure("DOMContentLoaded timeout") }
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            if let id = pageID(tab), domReady.insert(id).inserted {
+                event("frame@" + id, "loadstate", ["add": "domcontentloaded"])
+            }
+        } else if waitUntil == "networkidle" {
+            // Public WKWebView has no per-request counter. Wait for a quiet resource timing window.
+            var previous: Double?
+            var since = Date()
+            while Date().timeIntervalSince(since) < 0.5 {
+                if Date() > deadline { throw Failure("Network idle timeout") }
+                guard pageID(tab) != nil else { throw Failure("Page closed") }
+                let stamp = try await view.callAsyncJavaScript(
+                    "return performance.getEntriesByType('resource').reduce((t,r)=>Math.max(t,r.responseEnd),0)",
+                    arguments: [:], in: nil, contentWorld: .defaultClient) as? Double
+                if view.isLoading || stamp != previous { since = Date(); previous = stamp }
+                try await Task.sleep(for: .milliseconds(40))
+            }
+        }
+        guard let response = received, let url = response.url?.absoluteString,
               let page = pageID(tab) else { return [:] }
         let key = UUID().uuidString
         let headers = response.allHeaderFields.map { ["name": String(describing: $0.key), "value": String(describing: $0.value)] }
@@ -275,35 +370,20 @@ final class PlaywrightDriver {
         create("Request", "request@" + key, ["url": url, "method": "GET", "resourceType": "document",
                "frame": ref("frame@" + page), "headers": [], "isNavigationRequest": true], parent: "page@" + page)
         create("Response", "response@" + key, ["url": url, "request": ref("request@" + key),
-               "status": response.statusCode, "statusText": HTTPURLResponse.localizedString(forStatusCode: response.statusCode),
+               "status": response.statusCode, "statusText": Self.statusText(response.statusCode),
                "timing": timing, "headers": headers, "fromServiceWorker": false], parent: "page@" + page)
         return ["response": ref("response@" + key)]
     }
 
-    private func screenshot(_ view: WKWebView, _ p: Message) async throws -> Message {
-        for key in ["mask", "style", "maskColor", "animations", "caret", "scale", "omitBackground"] where p[key] != nil {
-            throw Failure("Unsupported Safarier screenshot option: " + key)
-        }
-        let config = WKSnapshotConfiguration()
-        if let clip = p["clip"] as? [String: Double], let x = clip["x"], let y = clip["y"],
-           let w = clip["width"], let h = clip["height"] {
-            config.rect = CGRect(x: x, y: y, width: w, height: h)
-        } else if p["fullPage"] as? Bool == true {
-            let size = try await view.evaluateJavaScript("[document.documentElement.scrollWidth, document.documentElement.scrollHeight]")
-            if let values = size as? [Double], values.count == 2 {
-                config.rect = CGRect(x: 0, y: 0, width: values[0], height: values[1])
-            }
-        }
-        if !config.rect.isNull && (config.rect.isEmpty || config.rect.width * config.rect.height > 32_000_000) {
-            throw Failure("Invalid screenshot dimensions")
-        }
-        let image = try await view.takeSnapshot(configuration: config)
-        let jpeg = p["type"] as? String == "jpeg"
-        let quality = (p["quality"] as? Double ?? 80) / 100
-        guard let tiff = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: tiff),
-              let data = bitmap.representation(using: jpeg ? .jpeg : .png, properties: [.compressionFactor: quality])
-        else { throw Failure("Snapshot failed") }
-        return ["binary": data.base64EncodedString()]
+    static func statusText(_ status: Int) -> String {
+        [100: "Continue", 101: "Switching Protocols", 200: "OK", 201: "Created", 202: "Accepted",
+         204: "No Content", 205: "Reset Content", 206: "Partial Content", 301: "Moved Permanently",
+         302: "Found", 303: "See Other", 304: "Not Modified", 307: "Temporary Redirect",
+         308: "Permanent Redirect", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden",
+         404: "Not Found", 405: "Method Not Allowed", 408: "Request Timeout", 409: "Conflict",
+         410: "Gone", 413: "Payload Too Large", 418: "I'm a teapot", 422: "Unprocessable Entity",
+         429: "Too Many Requests", 500: "Internal Server Error", 501: "Not Implemented",
+         502: "Bad Gateway", 503: "Service Unavailable", 504: "Gateway Timeout"][status] ?? ""
     }
 }
 
@@ -333,93 +413,38 @@ extension PlaywrightDriver {
             resultCode = "completionValue"
         }
         let source = """
-        const refs = new Map();
-        function decode(x) {
-            if ('ref' in x) return refs.get(x.ref);
-            if ('v' in x) return ({null:null, undefined:undefined, NaN:NaN, Infinity:Infinity, '-Infinity':-Infinity, '-0':-0})[x.v];
-            if ('a' in x || 'o' in x) {
-                const result = x.a ? [] : Object.create(null);
-                refs.set(x.id, result);
-                if (x.a) for (const item of x.a) result.push(decode(item));
-                else for (const item of x.o) result[item.k] = decode(item.v);
-                return result;
+        return await (async result => {
+            const refs = new Map();
+            function decode(x) {
+                if ('ref' in x) return refs.get(x.ref);
+                if ('v' in x) return ({null:null, undefined:undefined, NaN:NaN, Infinity:Infinity, '-Infinity':-Infinity, '-0':-0})[x.v];
+                if ('a' in x || 'o' in x) {
+                    const result = x.a ? [] : Object.create(null);
+                    refs.set(x.id, result);
+                    if (x.a) for (const item of x.a) result.push(decode(item));
+                    else for (const item of x.o) result[item.k] = decode(item.v);
+                    return result;
+                }
+                return x.s ?? x.b ?? x.n;
             }
-            return x.s ?? x.b ?? x.n;
-        }
-        const seen = new Map();
-        function encode(v) {
-            if (v === null || v === undefined) return {v:String(v)};
-            if (typeof v === 'string') return {s:v};
-            if (typeof v === 'boolean') return {b:v};
-            if (typeof v === 'number') return Number.isFinite(v) ? {n:v} : {v:String(v)};
-            if (typeof v === 'bigint') return {bi:String(v)};
-            if (typeof v !== 'object') return {v:'undefined'};
-            if (seen.has(v)) return {ref:seen.get(v)};
-            const id = seen.size + 1;
-            seen.set(v, id);
-            if (Array.isArray(v)) return {id, a:v.map(encode)};
-            return {id, o:Object.entries(v).map(([k,item]) => ({k,v:encode(item)}))};
-        }
-        const result = \(resultCode);
-        return encode(await (typeof result === 'function' ? result(decode(argument)) : result));
+            const seen = new Map();
+            function encode(v) {
+                if (v === null || v === undefined) return {v:String(v)};
+                if (typeof v === 'string') return {s:v};
+                if (typeof v === 'boolean') return {b:v};
+                if (typeof v === 'number') return Number.isFinite(v) ? {n:v} : {v:String(v)};
+                if (typeof v === 'bigint') return {bi:String(v)};
+                if (typeof v !== 'object') return {v:'undefined'};
+                if (seen.has(v)) return {ref:seen.get(v)};
+                const id = seen.size + 1;
+                seen.set(v, id);
+                if (Array.isArray(v)) return {id, a:v.map(encode)};
+                return {id, o:Object.entries(v).map(([k,item]) => ({k,v:encode(item)}))};
+            }
+            return encode(await (typeof result === 'function' ? result(decode(argument)) : result));
+        })(\(resultCode));
         """
         let value = try await view.callAsyncJavaScript(source, arguments: bindings, in: nil, contentWorld: .page)
         return ["value": value ?? ["v": "undefined"]]
-    }
-
-    private func interact(_ view: WKWebView, _ method: String, _ p: Message, _ deadline: Date, frame: String) async throws -> Message {
-        let script = """
-        if (p.modifiers?.length || p.position || p.delay || p.clickCount > 1 || (p.button && p.button !== 'left'))
-            throw new Error('Unsupported Safarier input option');
-        if (method === 'mouseWheel') { window.scrollBy(p.deltaX, p.deltaY); return true; }
-        const matches = p.selector ? document.querySelectorAll(p.selector.replace(/^css=/, '')) : [document.activeElement];
-        if (p.strict && matches.length > 1) throw new Error('Selector matched multiple elements');
-        const el = matches[0];
-        const visible = el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
-        if (method === 'waitForSelector') {
-            switch (p.state) {
-                case 'attached': return !!el;
-                case 'detached': return !el;
-                case 'hidden': return !visible;
-                default: return !!visible;
-            }
-        }
-        if (!el || (!p.force && p.selector && (!visible || el.disabled))) return false;
-        if (p.trial) return true;
-        el.scrollIntoView({block:'nearest'});
-        el.focus();
-        if (method === 'click') {
-            el.click();
-        } else if (method === 'fill') {
-            if (el.isContentEditable) el.textContent = p.value;
-            else if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
-                if (el.readOnly) return false;
-                el.value = p.value;
-            } else throw new Error('Expected editable field');
-            el.dispatchEvent(new InputEvent('input', {bubbles:true, data:p.value}));
-            el.dispatchEvent(new Event('change', {bubbles:true}));
-        } else {
-            if (el.dispatchEvent(new KeyboardEvent('keydown', {key:p.key, bubbles:true, cancelable:true}))) {
-                if (p.key === 'Enter' && el.form) el.form.requestSubmit();
-                else if (p.key === 'Backspace') document.execCommand('delete');
-                else if (p.key.length === 1) document.execCommand('insertText', false, p.key);
-            }
-            el.dispatchEvent(new KeyboardEvent('keyup', {key:p.key, bubbles:true}));
-        }
-        return true;
-        """
-        while true {
-            let ready = try await view.callAsyncJavaScript(script, arguments: ["method": method, "p": p],
-                                                           in: nil, contentWorld: .defaultClient)
-            if ready as? Bool == true { break }
-            guard Date() < deadline else { throw Failure("Selector timeout") }
-            try await Task.sleep(for: .milliseconds(50))
-        }
-        if method == "waitForSelector", !["detached", "hidden"].contains(p["state"] as? String ?? "") {
-            let id = "element@" + UUID().uuidString
-            create("ElementHandle", id, ["preview": p["selector"] ?? "element"], parent: frame)
-            return ["element": ref(id)]
-        }
-        return [:]
     }
 }

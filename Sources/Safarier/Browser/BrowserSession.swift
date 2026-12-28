@@ -989,7 +989,10 @@ final class BrowserSession: NSObject, NSApplicationDelegate, BrowserActions {
         start(urls: startup.urls, background: startup.background)
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        // An explicit Playwright close may leave a live context with zero pages.
+        playwright?.keepsContextOpen != true
+    }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if !flag { openWindow(url: nil) }
