@@ -270,13 +270,13 @@ final class BrowserSession: NSObject, NSApplicationDelegate, BrowserActions {
             return
         }
         let first = openWindow(url: urls.first, background: true)
-        first.window.center()
+        if playwright?.testDisplay == nil { first.window.center() }
         var anchor = first
         for url in urls.dropFirst() {
             anchor = appendStartupTab(after: anchor, url: url)
         }
         first.window.tabGroup?.selectedWindow = first.window
-        if !background {
+        if !background && playwright == nil {
             NSApp.activate(ignoringOtherApps: true)
             first.window.makeKeyAndOrderFront(nil)
         }
@@ -304,6 +304,7 @@ final class BrowserSession: NSObject, NSApplicationDelegate, BrowserActions {
 
     /// 把 `child` 挂进 `parent` 所在窗口并统一同步同组全部成员的标签组记忆。
     private func attachTab(_ child: BrowserWindowController, after parent: BrowserWindowController) {
+        playwright?.testDisplay?.place(child.window)
         parent.window.addTabbedWindow(child.window, ordered: .above)
         syncTabGroupMembers(for: parent.window)
     }
@@ -328,7 +329,9 @@ final class BrowserSession: NSObject, NSApplicationDelegate, BrowserActions {
         // 级联的参照窗口要在新窗口建出来之前取；当前是源代码窗口时退回最前面的浏览窗口，一个都没有就居中。
         let anchor = (keyController ?? frontmostController)?.window
         let controller = makeController(configuration: popupConfiguration, contentSize: contentSize ?? newWindowContentSize())
-        if let anchor {
+        if let display = playwright?.testDisplay {
+            display.place(controller.window)
+        } else if let anchor {
             controller.window.setFrameTopLeftPoint(anchor.cascadeTopLeft(from: NSPoint(x: anchor.frame.minX, y: anchor.frame.maxY)))
         } else {
             controller.window.center()
@@ -336,7 +339,7 @@ final class BrowserSession: NSObject, NSApplicationDelegate, BrowserActions {
         // 系统设置「首选标签页打开文稿」为「始终」时，.automatic 会把新窗口并进当前窗口当标签：
         // 显示前临时禁止合并，显示后恢复（⌘T、拖动合并、合并所有窗口照常），⌘N 永远是独立窗口。
         controller.window.tabbingMode = .disallowed
-        if background {
+        if background || playwright != nil {
             controller.window.orderBack(nil)
         } else {
             controller.window.makeKeyAndOrderFront(nil)
@@ -358,7 +361,10 @@ final class BrowserSession: NSObject, NSApplicationDelegate, BrowserActions {
         // 显式设选中的标签：后台打开时留在原标签，前台打开时切到新标签。
         host.window.tabGroup?.selectedWindow = background ? host.window : controller.window
         registerExtensionController(controller, activate: !background)
-        if background {
+        if playwright != nil {
+            // Selecting a managed tab should not bring its window ahead of other apps.
+            (background ? host : controller).window.orderBack(nil)
+        } else if background {
             if host.window.isKeyWindow {
                 host.window.makeKeyAndOrderFront(nil)
             } else {
@@ -374,6 +380,7 @@ final class BrowserSession: NSObject, NSApplicationDelegate, BrowserActions {
     /// 网页打开的视图（window.open、target=_blank、右键「在新标签页 / 新窗口中打开」）由 WebKit 自己载入：
     /// 不显示起始页，也不把焦点交给地址栏（否则地址栏停在空白编辑状态，后台标签切过去时还会被抢焦点）。
     private func show(_ controller: BrowserWindowController, url: URL?, popup: Bool, background: Bool, initiator: NavigationInitiator = .browser) {
+        playwright?.testDisplay?.check(controller.window)
         defer { playwright?.opened(controller) }
         guard popup else { _ = controller.load(url, initiator: initiator); return }
         controller.updateState()
@@ -453,7 +460,7 @@ final class BrowserSession: NSObject, NSApplicationDelegate, BrowserActions {
     /// 新窗口内容区大小：选了机型就按机型视口（屏幕放不下等比缩小），否则沿用当前窗口或默认大小。
     private func newWindowContentSize() -> NSSize {
         if let device {
-            let host = DeviceSimulation.hostVisibleFrame.size
+            let host = playwright?.testDisplay?.screen.visibleFrame.size ?? DeviceSimulation.hostVisibleFrame.size
             let screen = host.width > 0 && host.height > 0 ? host : device.viewportSize
             // 统一工具栏 52pt：和 Safari 实测一致（outerHeight − innerHeight = 52，单标签）。
             let available = CGSize(width: screen.width, height: screen.height - BrowserWindowController.chromeHeight)
@@ -989,7 +996,10 @@ final class BrowserSession: NSObject, NSApplicationDelegate, BrowserActions {
         start(urls: startup.urls, background: startup.background)
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        // An explicit Playwright close may leave a live context with zero pages.
+        playwright?.keepsContextOpen != true
+    }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if !flag { openWindow(url: nil) }

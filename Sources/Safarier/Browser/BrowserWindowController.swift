@@ -87,6 +87,8 @@ final class BrowserWindowController: NSObject, NSWindowDelegate, NSToolbarDelega
     /// 脱敏的导航诊断（「开发 → 拷贝环境诊断摘要」用）。只有状态码、次数和错误码，不记网址、Cookie、账号。
     private(set) var navigationDiagnostics = NavigationDiagnostics()
     private(set) var managedResponse: HTTPURLResponse?
+    // Until a popup commits its own document, a download belongs to its opener.
+    weak var managedOpener: BrowserWindowController?
     /// ⌘Y 的历史记录视图，第一次显示时才建。
     private(set) var historyPage: HistoryPageView?
     /// 当前标签正显示历史记录（盖在网页上，下面的网页保留）。
@@ -1479,17 +1481,21 @@ final class BrowserWindowController: NSObject, NSWindowDelegate, NSToolbarDelega
             return nil
         }
         guard session.admitsPopup(configuration) else { return nil }
+        func popup(_ child: BrowserWindowController) -> WKWebView {
+            if session.playwright != nil { child.managedOpener = self }
+            return child.webView
+        }
         if forcedWindow || windowFeatures.width != nil || windowFeatures.height != nil {
             let size = NSSize(
                 width: CGFloat(windowFeatures.width?.doubleValue ?? Double(window.contentLayoutRect.width)),
                 height: CGFloat(windowFeatures.height?.doubleValue ?? Double(window.contentLayoutRect.height))
             )
-            return session.openWindow(url: nil, configuration: configuration, contentSize: size).webView
+            return popup(session.openWindow(url: nil, configuration: configuration, contentSize: size))
         }
         // ⌘点按 / 中键点按 target=_blank 链接也走这里：开在后台（加 ⇧ 切过去），和普通链接一致。
         let flags = navigationAction.modifierFlags
         let background = forcedBackground || ((flags.contains(.command) || navigationAction.buttonNumber == 2) && !flags.contains(.shift))
-        return session.openTab(in: self, url: nil, configuration: configuration, background: background).webView
+        return popup(session.openTab(in: self, url: nil, configuration: configuration, background: background))
     }
 
     func webViewDidClose(_ webView: WKWebView) {
@@ -1529,6 +1535,10 @@ final class BrowserWindowController: NSObject, NSWindowDelegate, NSToolbarDelega
 
     /// <input type=file>
     func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
+        if let urls = session.playwright?.chosenFiles(webView, frame: frame) {
+            completionHandler(urls)
+            return
+        }
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = parameters.allowsMultipleSelection
         panel.canChooseDirectories = parameters.allowsDirectories
@@ -1670,10 +1680,12 @@ final class BrowserWindowController: NSObject, NSWindowDelegate, NSToolbarDelega
     }
 
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        if session.playwright?.captureDownload(self, download) == true { return }
         session.downloads.track(download)
     }
 
     func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+        if session.playwright?.captureDownload(self, download) == true { return }
         session.downloads.track(download)
     }
 
