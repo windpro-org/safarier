@@ -95,7 +95,8 @@ extension PlaywrightDriver {
         view.scrollWheel(with: event)
     }
 
-    func sendInput(_ view: BrowserWebView, _ method: String, _ p: Message, _ deadline: Date) async throws {
+    func sendInput(_ view: BrowserWebView, _ method: String, _ p: Message, _ deadline: Date,
+                   beforeClick: (@MainActor () async throws -> Void)? = nil) async throws {
         guard let window = view.window else { throw Failure("Page closed") }
         try requireOpen(view, in: window)
         let delay = p["delay"] as? Double ?? 0
@@ -158,6 +159,9 @@ extension PlaywrightDriver {
             }
         }
         if method == "mouseMove" { return }
+        try await beforeClick?()
+        try requireOpen(view, in: window)
+        guard Date() < deadline else { throw Failure("Click timeout") }
         window.makeFirstResponder(view)
         for n in 1...count {
             let button = p["button"] as? String ?? "left"

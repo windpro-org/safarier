@@ -49,6 +49,14 @@ PAGES = {
         <div id=clearable contenteditable onkeydown="event.preventDefault()"
              oninput="this.dataset.edits=Number(this.dataset.edits||0)+1">original</div>
         <div id=rich contenteditable oninput="this.append('&#8203;')">Text</div>""",
+    "/hover": """
+        <style>button {position:fixed;left:90px;top:100px;width:160px;height:50px}</style>
+        <button id=under>Other</button><button id=target>Target</button>
+        <script>
+          window.events=[];
+          for (const name of ['mousedown','click','contextmenu'])
+            document.addEventListener(name, e=>events.push(e.target.id+':'+name), true);
+        </script>""",
     "/panel": """
         <input id=first><script>
         window.keys=[]; first.onkeydown=e=>keys.push([e.key,e.code,first.selectionStart, first.selectionEnd]);
@@ -85,7 +93,7 @@ PAGES = {
           };
         </script>""",
     "/files": """
-        <input id=chooser hidden type=file multiple><a download href="/sample">Download</a>
+        <label for=chooser>File</label><input id=chooser hidden type=file multiple><a download href="/sample">Download</a>
         <script>
           window.clicks=0; chooser.onclick=()=>clicks++;
           chooser.onchange=async e=>{
@@ -109,6 +117,15 @@ PAGES = {
           });
           Promise.all([done('first'),done('second')]).then(()=>document.querySelector('p').id='ready');
         </script>""",
+    "/masked": """
+        <style>body {margin:0;background:white;height:345vh}
+          .private {width:130px;height:45px}
+          #fixed {position:fixed;top:44px;left:30px;background:red}
+          #pin {position:sticky;top:60px;margin-left:240px;background:blue}
+          #tail {position:fixed;bottom:30px;left:440px;background:yellow}
+        </style>
+        <div style="height:200px"></div><div class=private id=pin></div>
+        <div class=private id=fixed></div><div class=private id=tail></div>""",
     "/photo": """
         <style>body{margin:0} #mark{height:50px;background:red}
         footer{margin-top:2100px;background:blue;height:50px}</style>
@@ -222,6 +239,17 @@ async def verify(client, origins, folder):
     await call("click", selector=button, timeout=2000)
     await visible("aside")
     assert (await call("screenshot")).startswith(b"\x89PNG")
+    # Native hover may move or replace a button before the press.
+    for change, expected in [("target.style.left='380px'", ["target:mousedown", "target:click"]),
+                             ("target.remove()", []), ("under.style.zIndex=2", [])]:
+        await goto("/hover")
+        await call("mouse_move", x=520, y=250)
+        await read("target.onmousemove=()=>{" + change + "},true")
+        await call("click", selector="#target", timeout=750, error=not expected)
+        assert await read("events") == expected, change
+    await call("click", selector="#under", timeout=1500)
+    assert await read("events") == ["under:mousedown", "under:click"]
+
     await goto("/controls")
     await call("click", selector="#below", timeout=1500)
     assert await read("hits===1 && box.scrollTop>0")
@@ -309,6 +337,10 @@ async def verify(client, origins, folder):
         await call("wait", timeout=320)
         actual = await read("[clicks,result]")
         assert actual == [0, expected], (actual, expected)
+    for files, expected in [(URI+"sample.txt", "hello"), ([], None), (payload, "two")]:
+        await call("upload", selector="label", files=files, timeout=2200)
+        await call("wait", timeout=320)
+        assert await read("result.length ? result[0][2] : null") == expected
     for change in ["e.target.value=''", "e.target.remove()"]:
         await goto("/files")
         await read("chooser.addEventListener('change',e=>{" + change + "})")
@@ -333,6 +365,21 @@ async def verify(client, origins, folder):
                                         for a, b in zip(actual, expected)), (image.size, pixels)
     assert await read("scrollY") == 0
     assert await read("getComputedStyle(document.querySelector('footer')).backgroundColor") == "rgb(0, 0, 255)"
+    await goto("/masked")
+    height, start = await read("(scrollTo(0,112), [innerHeight,scrollY])")
+    assert start == 112
+    for clip in [None, dict(x=15, y=20, width=550, height=height*2+130)]:
+        data = await call("screenshot", full_page=True, scale="css", mask=[".private"],
+                          mask_color="#00ff00", clip=clip)
+        image = Image.open(io.BytesIO(data)).convert("RGB")
+        # Only the white background and the green masks may survive, even on
+        # the last tile where WebKit clamps the requested scroll position.
+        colors = image.getcolors(64)
+        assert colors and all(g > 240 and abs(r-b) < 10 for _, (r,g,b) in colors), colors
+        assert image.getpixel((50, height+60))[0] < 10
+        assert image.getpixel((390, height+60))[0] > 240
+        assert await read("scrollY") == start
+
     for index in range(2):
         await goto("/storage", origin=index)
         await visible("#ready")

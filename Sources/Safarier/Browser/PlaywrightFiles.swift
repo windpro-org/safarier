@@ -135,17 +135,19 @@ extension PlaywrightDriver {
         // Capture the native change before a component clears or unmounts the input.
         // The selected File can outlive its DOM node and still needs its backing bytes.
         let delivered = try await queryPage(view, query, """
-            if (!el || el.type !== 'file' || (count > 1 && !el.multiple)) throw new Error('Invalid file input');
+            const field = el && lib.retarget(el, 'follow-label');
+            if (!(field instanceof HTMLInputElement) || field.type !== 'file' || field.webkitdirectory ||
+                (count > 1 && !field.multiple)) throw new Error('Invalid file input');
             let timer, changed;
             try {
                 return await new Promise(resolve => {
                     changed = event => { if (event.isTrusted) resolve(true); };
-                    el.addEventListener('change', changed, true);
+                    field.addEventListener('change', changed, true);
                     timer = setTimeout(() => resolve(false), budget);
-                    el.showPicker();
+                    field.showPicker();
                 });
             } finally {
-                el.removeEventListener('change', changed, true);
+                field.removeEventListener('change', changed, true);
                 clearTimeout(timer);
             }
             """, extra: ["count": urls.count, "budget": min(deadline.timeIntervalSinceNow * 1000, Double(Int32.max))])

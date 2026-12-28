@@ -47,12 +47,13 @@ extension PlaywrightDriver {
         case 'isEnabled': case 'isDisabled': case 'isEditable': case 'isChecked':
             return {value:lib.elementState(el,method.slice(2).toLowerCase()).matches};
         case 'setInputFiles': {
-            if (el.nodeName !== 'INPUT' || el.type !== 'file' || el.webkitdirectory)
+            const field = lib.retarget(el, 'follow-label');
+            if (!(field instanceof HTMLInputElement) || field.type !== 'file' || field.webkitdirectory)
                 throw new Error('Expected file input');
             const files = p.payloads || p.localPaths;
-            if (!files || (files.length > 1 && !el.multiple)) throw new Error('Invalid file list');
+            if (!files || (files.length > 1 && !field.multiple)) throw new Error('Invalid file list');
             if (p.payloads) {
-                const error = lib.setInputFiles(el, p.payloads);
+                const error = lib.setInputFiles(field, p.payloads);
                 if (error) throw new Error(error);
             }
             return {};
@@ -181,9 +182,16 @@ extension PlaywrightDriver {
                     continue
                 }
                 if p["trial"] as? Bool != true {
-                    try await sendInput(view, method == "click" ? "mouseClick" : "mouseMove",
-                                        p.merging(result) { _, point in point }, deadline)
-                    if method == "click" { try await waitAfterInput(tab, p, deadline) }
+                    let input = p.merging(result) { _, point in point }
+                    if method == "click" {
+                        guard try await click(tab, input, deadline) else {
+                            previous = nil
+                            continue
+                        }
+                        try await waitAfterInput(tab, p, deadline)
+                    } else {
+                        try await sendInput(view, "mouseMove", input, deadline)
+                    }
                 }
             case "fill":
                 if let value = result["insert"] as? String {
@@ -202,6 +210,70 @@ extension PlaywrightDriver {
             return [:]
         }
         throw Failure(method + " timeout: selector did not become actionable")
+    }
+
+    private struct TargetMoved: Error {}
+
+    // Re-evaluate the selector after native motion. Use the SDK hit interceptor
+    // only during this press, without installing its global listener hooks.
+    private static let guardClick = """
+    if (!el || !lib.utils.isElementVisible(el) || !lib.elementState(el, 'enabled').matches) return false;
+    if (p.position) {
+        const b = el.getBoundingClientRect();
+        if (p.x !== b.left + el.clientLeft + p.position.x || p.y !== b.top + el.clientTop + p.position.y)
+            return false;
+    }
+    const guard = lib.setupHitTargetInterceptor(el, 'mouse', {x:p.x, y:p.y}, false);
+    if (typeof guard === 'string') return false;
+    const controller = new AbortController();
+    const stop = () => {
+        controller.abort();
+        delete globalThis[token];
+        return guard.stop() === 'done';
+    };
+    globalThis[token] = stop;
+    const listener = event => {
+        if (Math.abs(event.clientX - p.x) <= 1 && Math.abs(event.clientY - p.y) <= 1)
+            lib._hitTargetInterceptor(event);
+    };
+    const options = {capture:true, passive:false, signal:controller.signal};
+    for (const type of lib._mouseHitTargetInterceptorEvents) window.addEventListener(type, listener, options);
+    window.addEventListener('pagehide', stop, options);
+    return true;
+    """
+
+    private func click(_ tab: BrowserWindowController, _ p: Message, _ deadline: Date) async throws -> Bool {
+        let view = tab.webView
+        if p["force"] as? Bool == true {
+            try await sendInput(view, "mouseClick", p, deadline)
+            return true
+        }
+        let args = ["token": UUID().uuidString]
+        func finish() async throws -> Bool {
+            if pageID(tab) == nil { return true }
+            do {
+                let result = try await view.callAsyncJavaScript("return globalThis[token]?.() ?? true",
+                    arguments: args, in: nil, contentWorld: .defaultClient)
+                return result as? Bool == true
+            } catch where Self.contextChanged(error) { return true }
+        }
+        do {
+            try await sendInput(view, "mouseClick", p, deadline) { [self] in
+                try await Task.sleep(for: .milliseconds(25))
+                guard pageID(tab) != nil else { throw Failure("Page closed") }
+                let ready = try await queryPage(view, p, Self.guardClick, extra: args)
+                guard ready as? Bool == true else { throw TargetMoved() }
+            }
+        } catch is TargetMoved {
+            // No button event was sent. Re-locate the target within the original timeout.
+            return false
+        } catch {
+            _ = try? await finish()
+            throw error
+        }
+        // Never retry a dispatched click, even when it navigates or closes its page.
+        guard try await finish() else { throw Failure("Click was intercepted") }
+        return true
     }
 
     private func insert(_ text: String, into tab: BrowserWindowController, token: String, deadline: Date) async throws {
