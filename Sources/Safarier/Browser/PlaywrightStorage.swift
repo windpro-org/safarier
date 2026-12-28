@@ -28,6 +28,9 @@ extension PlaywrightDriver {
         // Share only the managed data store, never the page's user scripts or extensions.
         let config = WKWebViewConfiguration()
         config.websiteDataStore = store
+        // This view never joins a window. Allow asynchronous IndexedDB callbacks
+        // and their deadline to run after the blank document finishes loading.
+        config.preferences.inactiveSchedulingPolicy = .none
         let reader = WKWebView(frame: .zero, configuration: config)
         let deadline = Date(timeIntervalSinceNow: 30)
         var states = [Message]()
@@ -45,10 +48,17 @@ extension PlaywrightDriver {
             const module = {};
             \(storageScript)
             const collector = new (module.exports.StorageScript())(false);
-            return Promise.race([
-                collector.collect(withDB).then(value => JSON.stringify(value)),
-                new Promise((_, reject) => setTimeout(() => reject(new Error("Storage timeout")), budget))
-            ]);
+            let timer;
+            try {
+                return await Promise.race([
+                    collector.collect(withDB).then(value => JSON.stringify(value)),
+                    new Promise((_, reject) => {
+                        timer = setTimeout(() => reject(new Error("Storage timeout")), budget);
+                    })
+                ]);
+            } finally {
+                clearTimeout(timer);
+            }
             """
             guard let text = try await reader.callAsyncJavaScript(source,
                 arguments: ["expected": origin, "withDB": includeDB, "budget": deadline.timeIntervalSinceNow * 1000], in: nil, contentWorld: .defaultClient) as? String,

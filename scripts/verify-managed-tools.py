@@ -249,7 +249,8 @@ async def verify(client, origins, folder):
     assert [p["page_id"] for p in await call("list_pages")] == [original["page_id"]]
     await call("select_page", page_id=task["page_id"], error=True)
     requests = list(fixture["requests"])
-    for include in (False, True):
+    # Repeat after page closure to exercise scheduling of a detached reader.
+    for include in (False, True, False, True):
         state = await call("storage_state", indexed_db=include, path=URI+"state.json")
         assert json.loads((output / "state.json").read_text()) == state
         assert {entry["origin"] for entry in state["origins"]} == set(origins)
