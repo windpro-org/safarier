@@ -224,6 +224,9 @@ async def verify():
                 events = await page.evaluate("motion")
                 assert events[-4:] == [[40, 100, 0, True], [80, 120, 0, True],
                                       [120, 140, 0, True], [160, 160, 0, True]], events
+                await page.focus("#field")
+                await page.focus("body", timeout=1000)
+                assert await page.evaluate("document.activeElement.id") == "field"
                 await page.fill("#field", "Safari")
                 await page.click("button")
                 assert await page.title() == "Safari"

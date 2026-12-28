@@ -50,6 +50,15 @@ PAGES = {
         <div id=clearable contenteditable onkeydown="event.preventDefault()"
              oninput="this.dataset.edits=Number(this.dataset.edits||0)+1">original</div>
         <div id=rich contenteditable oninput="this.append('&#8203;')">Text</div>""",
+    "/editing": """
+        <div id=editor contenteditable=true><p data-placeholder="Ask"><br></p></div>
+        <div id=multi contenteditable=true><p>keep</p><p>stale text</p><p>tail</p></div>
+        <input id=search><label for=search>Search</label>
+        <div id=feed style="overflow:auto;height:80px"><div style="height:500px">List</div></div>
+        <script>
+          window.keys=[];
+          document.onkeydown=e=>keys.push([e.target.id,e.key,e.isTrusted]);
+        </script>""",
     "/hover": """
         <style>button {position:fixed;left:90px;top:100px;width:160px;height:50px}</style>
         <button id=under>Other</button><button id=target>Target</button>
@@ -240,6 +249,24 @@ async def verify(client, origins, folder):
     await call("click", selector=button, timeout=2000)
     await visible("aside")
     assert (await call("screenshot")).startswith(b"\x89PNG")
+    await goto("/editing")
+    await call("click", selector="p[data-placeholder]", timeout=1500)
+    await call("type", selector="#editor p", value="Hello", timeout=1500)
+    assert await read("editor.innerText") == "Hello"
+    await call("type", selector="#editor p", value="", timeout=1500)
+    assert await read("editor.textContent") == ""
+    await call("click", selector="#editor p", timeout=1500)
+    await call("press_key", selector="#editor p", key="x", timeout=1500)
+    await call("wait", timeout=120)
+    assert await read("editor.innerText") == "x"
+    await call("type", selector="text=stale text", value="new", timeout=1500)
+    assert await read("Array.from(multi.children, p=>p.innerText)") == ["keep", "new", "tail"]
+    await call("click", selector="#search", timeout=1500)
+    for target in ("body", "#feed", "label"):
+        await call("press_key", selector=target, key="Escape", timeout=1500)
+    await call("wait", timeout=120)
+    assert await read("keys.slice(-3)") == [["search", "Escape", True]] * 3
+
     # Native hover may move or replace a button before the press.
     for change, expected in [("target.style.left='380px'", ["target:mousedown", "target:click"]),
                              ("target.remove()", []), ("under.style.zIndex=2", [])]:

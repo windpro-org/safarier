@@ -58,17 +58,24 @@ extension PlaywrightDriver {
             }
             return {};
         }
-        case 'focus': case 'press':
-            lib.focusNode(el, method === 'press' && el !== el.getRootNode().activeElement);
-            if (el !== el.getRootNode().activeElement) throw new Error('Cannot focus target');
-            return {};
+        case 'focus': case 'press': {
+            // A non-focusable selector can leave focus on the current control.
+            const reset = method === 'press' && el !== el.getRootNode().activeElement;
+            return lib.focusNode(el, reset) === 'error:notconnected' ? null : {};
+        }
         case 'fill': {
             const field = lib.retarget(el, 'follow-label');
             if (!p.force && (!lib.utils.isElementVisible(field) || !lib.elementState(field,'enabled').matches ||
                     !lib.elementState(field,'editable').matches)) return null;
+            // Select just the matched range. WebKit focuses and notifies its editing host.
+            let host = field;
+            if (!field.matches('input, textarea')) {
+                while (host.isContentEditable && host.parentElement?.isContentEditable)
+                    host = host.parentElement;
+            }
             const result = lib.fill(field,p.value);
             if (result === 'done') return {};
-            if (result !== 'needsinput' || field !== field.getRootNode().activeElement) return null;
+            if (result !== 'needsinput' || host !== host.getRootNode().activeElement) return null;
             const text = field instanceof HTMLInputElement ? p.value.replace(/[\\r\\n]/g, '') : p.value;
             if (!text) {
                 // A single placeholder break may make an empty editor's innerText a newline.
@@ -80,13 +87,13 @@ extension PlaywrightDriver {
             // Observe the native edit before page listeners format or replace the field.
             // The temporary entry lives only in this isolated world.
             const record = {accepted:false, dispose() {
-                field.removeEventListener('input', observe, true);
+                host.removeEventListener('input', observe, true);
                 delete globalThis[token];
             }};
             function observe(e) {
                 if (e.isTrusted) record.accepted = true;
             }
-            field.addEventListener('input', observe, true);
+            host.addEventListener('input', observe, true);
             globalThis[token] = record;
             return {insert:text};
         }
