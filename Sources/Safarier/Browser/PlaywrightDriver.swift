@@ -26,6 +26,7 @@ final class PlaywrightDriver {
     private let output: FileHandle
     private let writes = DispatchQueue(label: "sh.safarier.playwright.output")
     private var pages: [String: BrowserWindowController] = [:]
+    private var elementFrames: [String: String] = [:]
     private var domReady = Set<String>()
     private var reportedURLs: [String: String] = [:]
     private var initialized = false
@@ -117,6 +118,13 @@ final class PlaywrightDriver {
 
     func ref(_ guid: String) -> Message { ["guid": guid] }
 
+    func elementReference(frame: String, selector: String) -> Message {
+        let id = "element@" + UUID().uuidString
+        elementFrames[id] = frame
+        create("ElementHandle", id, ["preview": selector], parent: frame)
+        return ref(id)
+    }
+
     private func initialize() {
         create("Tracing", "tracing")
         create("Debugger", "debugger")
@@ -163,7 +171,10 @@ final class PlaywrightDriver {
         reportedURLs[id] = nil
         event("page@" + id, "close")
         event("page@" + id, "__dispose__")
-        event("frame@" + id, "__dispose__")
+        // The SDK recursively disposes the frame's element handles.
+        let frame = "frame@" + id
+        elementFrames = elementFrames.filter { $0.value != frame }
+        event(frame, "__dispose__")
     }
 
     func started(_ controller: BrowserWindowController, navigation: WKNavigation?) {
@@ -237,7 +248,10 @@ final class PlaywrightDriver {
             send(["id": id, "result": result])
         } catch {
             let message = (error as? Failure)?.reason ?? error.localizedDescription
-            let name = error is Failure && message.lowercased().contains("timeout") ? "TimeoutError" : "Error"
+            let name: String
+            if error is Failure && message == "Page closed" { name = "TargetClosedError" }
+            else if error is Failure && message.lowercased().contains("timeout") { name = "TimeoutError" }
+            else { name = "Error" }
             send(["id": id, "error": ["error": ["name": name, "message": message, "stack": ""]]])
         }
     }
@@ -263,7 +277,9 @@ final class PlaywrightDriver {
             return [:]
         case "waitForEventInfo": return [:]
         case "dispose":
-            event(guid, "__dispose__")
+            if !guid.hasPrefix("element@") || elementFrames.removeValue(forKey: guid) != nil {
+                event(guid, "__dispose__")
+            }
             return [:]
         case "newPage" where guid == "context":
             let controller = session.openTab(in: session.frontmostController, url: nil)
@@ -275,6 +291,7 @@ final class PlaywrightDriver {
             return try await artifact(download, guid: guid, method: method)
         }
         guard let id = guid.split(separator: "@").last, let tab = pages[String(id)] else {
+            if guid.hasPrefix("page@") || guid.hasPrefix("frame@") { throw Failure("Page closed") }
             throw Failure("Unknown channel or unsupported method " + method)
         }
         let view = tab.webView

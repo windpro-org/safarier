@@ -258,7 +258,11 @@ async def verify():
                 popup = await opened.value
                 await popup.wait_for_load_state(timeout=5000)
                 assert popup.url == url + "popup" and await popup.title() == fixture["TITLE"]
+                stale = await popup.wait_for_selector("body", state="attached", timeout=2000)
+                assert stale is not None
                 await popup.close()
+                await asyncio.wait_for(stale.dispose(), 3)
+                assert await asyncio.wait_for(page.evaluate("6 * 7"), 3) == 42
                 async with context.expect_page(timeout=5000) as window:
                     assert await page.evaluate("() => { const w = window.open('/child', '_blank'); return w?.opener === window; }")
                 child = await window.value

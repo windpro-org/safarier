@@ -167,9 +167,8 @@ extension PlaywrightDriver {
             switch method {
             case "waitForSelector":
                 if result["handle"] as? Bool == true {
-                    let id = "element@" + UUID().uuidString
-                    create("ElementHandle", id, ["preview": p["selector"] ?? "element"], parent: frame)
-                    return ["element": ref(id)]
+                    guard pageID(tab) != nil else { throw Failure("Page closed") }
+                    return ["element": elementReference(frame: frame, selector: p["selector"] as? String ?? "element")]
                 }
             case "click", "hover":
                 guard let x = result["x"] as? Double, let y = result["y"] as? Double else {
