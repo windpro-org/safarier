@@ -24,17 +24,22 @@
 
 当前范围不包含跨源 frame 定位、路由拦截、追踪、完整 ElementHandle 或官方补丁版 WebKit 的全部事件。以上工具覆盖按可重复测试中的行为计，不能推导出全部可选参数、系统版本或真实网站均等价。
 
-## 本机回归
+## 本机副屏回归
 
-在有图形桌面的 macOS 上，用装有 Playwright 1.60.0、MCP SDK、httpx 和 Pillow 的 Python 运行以下命令。
+在接有独立副屏的 macOS 桌面上，使用安装了 Playwright 1.60.0、MCP SDK、httpx 和 Pillow 的 Python 运行以下命令。环境变量仅用于这次回归，不写入 Profile。
 
 ```sh
-swift test
-swift build --product Safarier
+export SAFARIER_TEST_DISPLAY=secondary
 export MCP_SERVER_ROOT="$HOME/github/windpro-org/multi-env-mcp-controller"
 export SAFARIER_EXECUTABLE="$PWD/.build/debug/Safarier"
+swift build --product Safarier
+swift test --filter PlaywrightDriverTests
 python -B scripts/verify-playwright.py
 python -B scripts/verify-managed-tools.py
 ```
 
-第一组脚本检查 SDK、定位元素的裁剪与悬停、输入中途关页、历史、弹窗、连续下载订阅、地区与代理停服。第二组在临时 UUID、回环 SOCKS5 与两个本地站点上通过真实 Worker 调用 MCP。覆盖独立任务页、出口停止分支、连续重定向、可访问名称和遮挡、原生悬停、各页独立的指针位置、悬停后移位或遮挡、内层裁剪和双向滚动、网页菜单、编辑器格式化与拒绝输入、单次提交、回答未完成及到底、隐藏文件控件重置后延迟读取、直接和弹窗下载字节、非零初始滚动下长页、裁剪与固定及吸顶元素的遮罩像素、两来源各两个数据库、关页后离线采集和空上下文复用。使用合成数据和缩短的等待，不需要登录或定时任务。
+`secondary` 选用菜单栏主屏以外的第一块显示器，缺少副屏、断开或窗口越界时停止。受管测试窗口显示前在目标屏幕内定位，不激活应用，也不接收桌面鼠标。标准错误中的 `[playwright-test] secondary=true active=false` 可供核对。通过隔离的 Gateway 联调时，在启动 Safari supervisor 前设置同一变量。不要在日常会话中长期导出该变量。
+
+两份 Python 回归脚本默认使用 `auto`，多屏优先选择副屏，单屏时允许在唯一屏幕后台运行。要求严格限于副屏时使用上述 `secondary` 命令。其它 Swift 窗口测试不属于 PlaywrightDriver，不受此选项控制。完整 `swift test` 可在独立桌面或 macOS CI 运行。日常受管会话选中新页时保持宿主窗口在后台，普通非受管窗口维持原有行为。
+
+第一组脚本检查 SDK、关页后释放句柄、定位元素的裁剪与悬停、输入中途关页、历史、弹窗、连续下载订阅、地区与代理停服。第二组在临时 UUID、回环 SOCKS5 与两个本地站点上通过真实 Worker 调用 MCP。覆盖独立任务页、出口停止分支、连续重定向、可访问名称和遮挡、原生悬停、保持另一标签打开时的独立指针与后台滚动、悬停后移位或遮挡、内层裁剪和双向滚动、网页菜单、编辑器格式化与拒绝输入、单次提交、回答未完成及到底、隐藏文件控件重置后延迟读取、直接和弹窗下载字节、非零初始滚动下长页、裁剪与固定及吸顶元素的遮罩像素、两来源各两个数据库、关页后离线采集和空上下文复用。使用合成数据和缩短的等待，不需要登录或定时任务。

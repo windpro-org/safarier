@@ -12,6 +12,7 @@ import uuid
 
 from playwright.async_api import Error
 
+os.environ.setdefault("SAFARIER_TEST_DISPLAY", "auto")
 sys.path.insert(0, os.environ["MCP_SERVER_ROOT"])
 driver = importlib.import_module("mcp-controller.service.supervisors.safari_playwright")
 fixture = runpy.run_path(str(Path(__file__).with_name("smoke-test-package.py")))

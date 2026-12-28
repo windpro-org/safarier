@@ -19,6 +19,7 @@ from mcp import ClientSession
 from mcp.client.streamable_http import streamablehttp_client
 from PIL import Image
 
+os.environ.setdefault("SAFARIER_TEST_DISPLAY", "auto")
 sys.path.insert(0, os.environ["MCP_SERVER_ROOT"])
 os.environ["MCP_BROWSER_ENGINE"] = "safari"
 worker = importlib.import_module("mcp-controller.service.supervisors.camoufox_worker")
@@ -292,13 +293,17 @@ async def verify(client, origins, folder):
     other = await call("new_page")
     await goto("/list")
     await call("mouse_move", x=20, y=40, steps=2)
-    await call("close_page", page_id=other["page_id"])
+    # Keep the new tab open while targeting the previous one through MCP.
     await call("select_page", page_id=task["page_id"])
     assert await wheel(-100) == 60
     assert await read("[clicks,wheels,scrollY]") == [0, 2, 0]
     await call("scroll", delta_x=80, delta_y=0)
     await call("wait", timeout=200)
     assert await read("feed.scrollLeft") == 80
+    await call("select_page", page_id=other["page_id"])
+    assert await read("[feed.scrollTop,feed.scrollLeft,wheels]") == [0, 0, 0]
+    await call("close_page", page_id=other["page_id"])
+    await call("select_page", page_id=task["page_id"])
     for path in ("/pending", "/ask"):
         await goto(path)
         await call("click", selector="#editor", timeout=200, error=True)

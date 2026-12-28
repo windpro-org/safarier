@@ -47,11 +47,45 @@ final class PlaywrightDriverTests: XCTestCase {
                               diagnostics: SPIDiagnostics(), workspace: SafarierWorkspace(root: root))
     }
 
+    private func windowDriver(_ session: BrowserSession) -> PlaywrightDriver {
+        let display = ProcessInfo.processInfo.environment["SAFARIER_TEST_DISPLAY"]
+            ?? (NSScreen.screens.count > 1 ? "secondary" : nil)
+        let driver = PlaywrightDriver(session: session, output: FileHandle.nullDevice, display: display)
+        session.playwright = driver
+        return driver
+    }
+
+    func testManagedWindowsStayOnTestDisplayAndSelectNewTabs() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let session = try session(at: root)
+        let driver = windowDriver(session)
+        let first = session.openWindow(url: nil, background: true)
+        defer { first.window.close() }
+        let tab = session.openTab(in: first, url: nil)
+        defer { tab.window.close() }
+        XCTAssertTrue(first.window.tabGroup?.selectedWindow === tab.window)
+        let popup = session.openWindow(url: nil, contentSize: NSSize(width: 720, height: 420))
+        defer { popup.window.close() }
+        if let display = driver.testDisplay {
+            if ProcessInfo.processInfo.environment["SAFARIER_TEST_DISPLAY"] == "secondary" {
+                XCTAssertNotEqual(display.screen, NSScreen.screens.first)
+            }
+            for window in [first.window, tab.window, popup.window] {
+                XCTAssertEqual(window.screen, display.screen)
+                XCTAssertTrue(display.screen.frame.contains(window.frame))
+                XCTAssertTrue(window.ignoresMouseEvents)
+                XCTAssertFalse(window.isKeyWindow)
+            }
+            XCTAssertFalse(NSApp.isActive)
+        }
+    }
+
     func testInvalidMouseMoveLeavesCursorInPlace() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let session = try session(at: root)
-        let driver = PlaywrightDriver(session: session, output: FileHandle.nullDevice)
+        let driver = windowDriver(session)
         let page = session.openWindow(url: nil, background: true)
         defer { page.window.close() }
         let view = page.webView
@@ -80,7 +114,7 @@ final class PlaywrightDriverTests: XCTestCase {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let session = try session(at: root)
-        let driver = PlaywrightDriver(session: session, output: FileHandle.nullDevice)
+        let driver = windowDriver(session)
         let page = session.openWindow(url: nil, background: true)
         let view = page.webView
         page.window.close()

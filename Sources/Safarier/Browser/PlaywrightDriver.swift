@@ -23,6 +23,7 @@ final class PlaywrightDriver {
     var keepsContextOpen = false
     private var responses: [WKBackForwardListItem: HTTPURLResponse] = [:]
     unowned let session: BrowserSession
+    let testDisplay: PlaywrightTestDisplay?
     private let output: FileHandle
     private let writes = DispatchQueue(label: "sh.safarier.playwright.output")
     private var pages: [String: BrowserWindowController] = [:]
@@ -67,7 +68,9 @@ final class PlaywrightDriver {
         }
     }
 
-    init(session: BrowserSession, output: FileHandle) {
+    init(session: BrowserSession, output: FileHandle,
+         display: String? = ProcessInfo.processInfo.environment["SAFARIER_TEST_DISPLAY"]) {
+        testDisplay = PlaywrightTestDisplay(display)
         self.session = session
         self.output = output
     }
