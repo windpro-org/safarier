@@ -49,6 +49,17 @@ PAGES = {
         <div id=placeholder contenteditable><p><br></p></div>
         <div id=clearable contenteditable onkeydown="event.preventDefault()"
              oninput="this.dataset.edits=Number(this.dataset.edits||0)+1">original</div>
+        <div id=custom contenteditable>initial</div>
+        <div id=refuse contenteditable onbeforeinput="event.preventDefault()">original</div>
+        <script>
+          window.customEdits=0;
+          custom.onbeforeinput=e=>{
+            e.preventDefault();
+            customEdits++;
+            const value=e.data;
+            setTimeout(()=>custom.textContent=value ?? '',40);
+          };
+        </script>
         <div id=rich contenteditable oninput="this.append('&#8203;')">Text</div>""",
     "/editing": """
         <div id=editor contenteditable=true><p data-placeholder="Ask"><br></p></div>
@@ -295,6 +306,13 @@ async def verify(client, origins, folder):
         actual = await read("((e)=>e.value ?? e.textContent)(document.querySelector(arg))", selector)
         assert actual == expected, (selector, actual, expected)
     assert await read("edits") == 1
+    for value in ("Message", ""):
+        await call("type", selector="#custom", value=value, timeout=1500)
+        assert await read("custom.textContent") == value
+    assert await read("customEdits") == 2
+    for value in ("original", "different", ""):
+        await call("type", selector="#refuse", value=value, timeout=400, error=True)
+    assert await read("refuse.textContent") == "original"
     await call("type", selector="#canceled", value="blocked", timeout=400, error=True)
     assert await read("canceled.value") == ""
     await call("type", selector="#keep", value="", timeout=400, error=True)

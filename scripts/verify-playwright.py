@@ -20,6 +20,14 @@ fixture = runpy.run_path(str(Path(__file__).with_name("smoke-test-package.py")))
 
 class NavigationSite(fixture["Site"]):
     def do_GET(self):
+        if self.path == "/attachment":
+            self.send_response(200)
+            self.send_header("Content-Disposition", "attachment; filename=fixture.txt")
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", "5")
+            self.end_headers()
+            self.wfile.write(b"local")
+            return
         if self.path == "/region":
             self.server.language = self.headers.get("Accept-Language", "")
         if self.path not in ("/landing", "/policy"):
@@ -82,6 +90,9 @@ async def verify_clipping(page):
         document.body.innerHTML = `<style>body{overflow:hidden;height:12px;margin:0}</style>
             <div style="position:fixed;z-index:1;left:300px;top:220px"><button id=modal>Dismiss</button></div>
             <div style="height:80px"></div><button id=flow>Account</button>
+            <button id=parent style="position:relative">
+                <span id=caption>Label</span><span style="position:absolute;inset:0"></span>
+            </button>
             <div style="position:relative;height:310px">
                 <div style="overflow:hidden;width:20px;height:20px">
                     <button id=absolute style="position:absolute;left:140px;top:60px">Action</button>
@@ -105,6 +116,12 @@ async def verify_clipping(page):
         await page.click(selector, timeout=1500)
         await page.click(selector, force=True, timeout=1500)
         assert await page.evaluate("hits.splice(0)") == [name, name]
+
+    # A sibling inside the same button can paint above the matched label.
+    await page.hover("#caption", timeout=1500)
+    await page.wait_for_selector("#parent[data-over]", timeout=1500)
+    await page.click("#caption", timeout=1500)
+    assert await page.evaluate("hits.splice(0)") == ["parent"]
 
     # A static body can be offsetParent even when it does not contain the box.
     # SVG has no HTML offsetParent. Both visible targets must pass native hit tests.
@@ -137,11 +154,14 @@ async def verify_clipping(page):
         cover.style.left = '200px';
         cover.style.width = '360px';
         cover.onclick = () => hits.push('cover');
+        const host = document.body.appendChild(document.createElement('div'));
+        host.attachShadow({mode:'open'}).innerHTML =
+            '<button id=shadow style="position:absolute;left:230px;top:178px">Action</button>';
     }""")
-    for selector in ("#outside", "#icon"):
+    for selector in ("#outside", "#icon", "#shadow"):
         await page.hover(selector, force=True, timeout=1500)
         await page.click(selector, force=True, timeout=1500)
-    assert await page.evaluate("hits.slice(4)") == ["cover", "cover"]
+    assert await page.evaluate("hits.slice(4)") == ["cover", "cover", "cover"]
 
 
 async def verify_input_interruption(context, operation):
@@ -251,6 +271,20 @@ async def verify():
                     assert (await item.path()).read_bytes() == b"fixture"
                     await item.delete()
                 page.remove_listener("download", listener)
+                # A regular navigation converted to an attachment never replaces this document.
+                await page.evaluate("""() => {
+                    const link = document.getElementById("save");
+                    link.removeAttribute("download");
+                    link.href = "/attachment";
+                }""")
+                async with page.expect_download(timeout=4500) as pending:
+                    await page.click("#save", timeout=2500)
+                item = await pending.value
+                assert (await item.path()).read_bytes() == b"local"
+                await item.delete()
+                await page.wait_for_load_state("domcontentloaded", timeout=1000)
+                await page.wait_for_load_state("load", timeout=1000)
+                assert page.url == url and await page.title() == "Safari"
                 await page.evaluate("history.pushState({}, '', '/pushed')")
                 await page.wait_for_url("**/pushed", timeout=2500)
                 await page.go_back(timeout=2500)

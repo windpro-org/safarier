@@ -191,9 +191,6 @@ final class PlaywrightDriver {
             }
             if visit.navigation === navigation { visit.provisional = true }
         }
-        guard let id = pageID(controller) else { return }
-        domReady.remove(id)
-        for state in ["commit", "domcontentloaded", "load"] { event("frame@" + id, "loadstate", ["remove": state]) }
     }
 
     func urlChanged(_ controller: BrowserWindowController) {
@@ -217,6 +214,9 @@ final class PlaywrightDriver {
             responses[item] = response
         }
         trimHistory()
+        // A provisional navigation may turn into a download and leave the document intact.
+        domReady.remove(id)
+        for state in ["commit", "domcontentloaded", "load"] { event("frame@" + id, "loadstate", ["remove": state]) }
         reportURL(controller, force: true)
         event("frame@" + id, "loadstate", ["add": "commit"])
     }

@@ -77,28 +77,42 @@ extension PlaywrightDriver {
             if (result === 'done') return {};
             if (result !== 'needsinput' || host !== host.getRootNode().activeElement) return null;
             const text = field instanceof HTMLInputElement ? p.value.replace(/[\\r\\n]/g, '') : p.value;
-            if (!text) {
-                // A single placeholder break may make an empty editor's innerText a newline.
-                const empty = field.isContentEditable
-                    ? !field.textContent && !field.querySelector(':not(p,div,span,br)') && field.querySelectorAll('br').length <= 1
-                    : !field.value;
-                if (empty) return {};
-            }
-            // Observe the native edit before page listeners format or replace the field.
-            // The temporary entry lives only in this isolated world.
-            const record = {accepted:false, dispose() {
-                host.removeEventListener('input', observe, true);
-                delete globalThis[token];
-            }};
+            // An empty rich editor may keep a single placeholder line break.
+            const empty = () => field.isContentEditable
+                ? !field.textContent && !field.querySelector(':not(p,div,span,br)') && field.querySelectorAll('br').length <= 1
+                : !field.value;
+            if (!text && empty()) return {};
+
+            // Some editors cancel beforeinput and apply the edit themselves. Only accept
+            // that path when the requested replacement actually changed the same editor.
+            const initial = field.isContentEditable ? field.innerText : null;
+            let input = false, before;
             function observe(e) {
-                if (e.isTrusted) record.accepted = true;
+                if (!e.isTrusted) return;
+                if (e.type === 'input') input = true;
+                else if (e.target === host) before = e;
             }
+            const record = {
+                accepted() {
+                    if (input) return true;
+                    if (!before?.defaultPrevented || !field.isConnected || initial === text) return false;
+                    return text ? field.innerText === text : empty();
+                },
+                dispose() {
+                    host.removeEventListener('beforeinput', observe, true);
+                    host.removeEventListener('input', observe, true);
+                    delete globalThis[token];
+                }
+            };
+            if (initial !== null) host.addEventListener('beforeinput', observe, true);
             host.addEventListener('input', observe, true);
             globalThis[token] = record;
             return {insert:text};
         }
     }
     if (!visible || (!p.force && method === 'click' && !lib.elementState(el,'enabled').matches)) return null;
+    // Measure the requested node, but use the same hit target as the SDK's press guard.
+    const target = lib.retarget(el, 'button-link');
     const b = el.getBoundingClientRect();
     let left = Math.max(b.left,0), right = Math.min(b.right,innerWidth);
     let top = Math.max(b.top,0), bottom = Math.min(b.bottom,innerHeight);
@@ -106,10 +120,12 @@ extension PlaywrightDriver {
         const x = p.position ? b.left + el.clientLeft + p.position.x : (left+right)/2;
         const y = p.position ? b.top + el.clientTop + p.position.y : (top+bottom)/2;
         if (x < left || x >= right || y < top || y >= bottom) return null;
-        if (force || lib.expectHitTarget({x,y}, el)==='done') return {x,y};
+        if (force || lib.expectHitTarget({x,y}, target)==='done') return {x,y};
         // An overlay changes the top hit, but not the target's visible geometry.
         // A forced action still goes to the actual frontmost element at this point.
-        return p.force && document.elementsFromPoint(x,y).some(node => el.contains(node)) ? {x,y} : null;
+        if (p.force && target.getRootNode().elementsFromPoint(x,y).some(node => target.contains(node)))
+            return {x,y};
+        return null;
     };
     // Prefer WebKit's actual hit over inferred clips. Only search for a clipped
     // portion if the viewport point misses, even when the action is forced.
@@ -294,14 +310,15 @@ extension PlaywrightDriver {
             } else {
                 try await sendInput(view, "keyboardInsertText", ["text": text], deadline)
             }
-            // Do not retry an insertion. A canceled beforeinput never produces an input event.
+            // Wait for confirmation without delivering the same insertion twice.
             while true {
                 guard pageID(tab) != nil else { throw Failure("Page closed") }
                 let accepted = try await view.callAsyncJavaScript("""
                     const record = globalThis[token];
                     if (!record) throw new Error('Editor document changed');
-                    if (record.accepted) record.dispose();
-                    return record.accepted;
+                    const done = record.accepted();
+                    if (done) record.dispose();
+                    return done;
                     """, arguments: args, in: nil, contentWorld: .defaultClient)
                 if accepted as? Bool == true { return }
                 if Date() >= deadline { throw Failure("Fill timeout: replacement was not accepted") }
