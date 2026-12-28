@@ -45,8 +45,21 @@ extension PlaywrightDriver {
         return (UInt16(index), String(flags.contains(.shift) ? shift[index] : layout[index]), flags)
     }
 
-    private func keyPress(_ view: WKWebView, _ key: String, _ delay: Double) async throws {
-        guard let window = view.window else { throw Failure("Page closed") }
+    private func requireOpen(_ view: WKWebView, in window: NSWindow) throws {
+        // A closed window may still own its view while an input task is suspended.
+        guard view.window === window, session.openControllers.contains(where: { $0.webView === view })
+        else { throw Failure("Page closed") }
+    }
+
+    private func inputDelay(_ delay: Double, view: WKWebView, window: NSWindow) async throws {
+        let end = ContinuousClock.now + .milliseconds(delay)
+        while ContinuousClock.now < end {
+            try await Task.sleep(until: min(end, .now + .milliseconds(25)), clock: .continuous)
+            try requireOpen(view, in: window)
+        }
+    }
+
+    private func keyPress(_ view: WKWebView, in window: NSWindow, _ key: String, _ delay: Double) async throws {
         let (code, chars, flags) = try Self.keySpec(key)
         window.makeFirstResponder(view)
         func event(_ type: NSEvent.EventType) throws -> NSEvent {
@@ -57,7 +70,7 @@ extension PlaywrightDriver {
             return event
         }
         view.keyDown(with: try event(.keyDown))
-        if delay > 0 { try await Task.sleep(for: .milliseconds(delay)) }
+        if delay > 0 { try await inputDelay(delay, view: view, window: window) }
         view.keyUp(with: try event(.keyUp))
     }
 
@@ -84,13 +97,18 @@ extension PlaywrightDriver {
 
     func sendInput(_ view: BrowserWebView, _ method: String, _ p: Message, _ deadline: Date) async throws {
         guard let window = view.window else { throw Failure("Page closed") }
+        try requireOpen(view, in: window)
         let delay = p["delay"] as? Double ?? 0
         let count = p["clickCount"] as? Int ?? 1
         guard (1...100).contains(count), delay >= 0,
               delay * Double(count) / 1000 < deadline.timeIntervalSinceNow else { throw Failure("Input timeout") }
         switch method {
         case "keyboardPress":
-            try await keyPress(view, p["key"] as? String ?? "", delay)
+            try await keyPress(view, in: window, p["key"] as? String ?? "", delay)
+            return
+        case "deleteSelection":
+            window.makeFirstResponder(view)
+            view.doCommand(by: #selector(NSResponder.deleteBackward(_:)))
             return
         case "keyboardInsertText":
             window.makeFirstResponder(view)
@@ -116,48 +134,45 @@ extension PlaywrightDriver {
             else { throw Failure("Mouse event unavailable") }
             return event
         }
-        if method == "mouseMove" {
-            guard let steps = p["steps"] == nil ? 1 : p["steps"] as? Int, (1...1000).contains(steps)
-            else { throw Failure("Invalid mouse move steps") }
-            // In background windows WebKit routes plain mouseMoved only to scrollbars.
-            // Send motion directly to this view, without a preceding mouseDown or a
-            // pressed button. WebKit delivers pointermove/mousemove with buttons == 0.
-            for step in 1...steps {
-                while true {
-                    // A closed window may still own its view while this task is suspended.
-                    guard view.window === window, session.openControllers.contains(where: { $0.webView === view })
-                    else { throw Failure("Page closed") }
-                    guard Date() < deadline else { throw Failure("Mouse move timeout") }
-                    // WebKit reads the system button mask when it builds the DOM event.
-                    if NSEvent.pressedMouseButtons == 0 { break }
-                    try await Task.sleep(for: .milliseconds(16))
-                }
-                let ratio = CGFloat(step) / CGFloat(steps)
-                let pos = step == steps ? target : NSPoint(x: start.x + (target.x - start.x) * ratio,
-                                                         y: start.y + (target.y - start.y) * ratio)
-                view.mouseDragged(with: try mouse(.leftMouseDragged, 0, at: pos))
-                cursors[id] = pos
-                if step < steps { try await Task.sleep(for: .milliseconds(2)) }
+        guard let steps = p["steps"] == nil ? 1 : p["steps"] as? Int, (1...1000).contains(steps)
+        else { throw Failure("Invalid mouse move steps") }
+        // In background windows WebKit routes plain mouseMoved only to scrollbars.
+        // Send motion directly to this view, without a preceding mouseDown or a
+        // pressed button. WebKit delivers pointermove/mousemove with buttons == 0.
+        for step in 1...steps {
+            // WebKit reads the system button mask when it builds the DOM event.
+            while NSEvent.pressedMouseButtons != 0 {
+                guard Date() < deadline else { throw Failure("Mouse move timeout") }
+                try await Task.sleep(for: .milliseconds(16))
+                try requireOpen(view, in: window)
             }
-            return
+            guard Date() < deadline else { throw Failure("Mouse move timeout") }
+            let ratio = CGFloat(step) / CGFloat(steps)
+            let pos = step == steps ? target : NSPoint(x: start.x + (target.x - start.x) * ratio,
+                                                     y: start.y + (target.y - start.y) * ratio)
+            view.mouseDragged(with: try mouse(.leftMouseDragged, 0, at: pos))
+            cursors[id] = pos
+            if step < steps {
+                try await Task.sleep(for: .milliseconds(2))
+                try requireOpen(view, in: window)
+            }
         }
-        cursors[id] = target
-        view.mouseMoved(with: try mouse(.mouseMoved, 0))
+        if method == "mouseMove" { return }
         window.makeFirstResponder(view)
         for n in 1...count {
             let button = p["button"] as? String ?? "left"
             switch button == "left" && flags.contains(.control) ? "right" : button {
             case "right":
                 view.managedRightMouseDown(with: try mouse(.rightMouseDown, n, 1))
-                if delay > 0 { try await Task.sleep(for: .milliseconds(delay)) }
+                if delay > 0 { try await inputDelay(delay, view: view, window: window) }
                 view.rightMouseUp(with: try mouse(.rightMouseUp, n))
             case "middle":
                 view.otherMouseDown(with: try mouse(.otherMouseDown, n, 1))
-                if delay > 0 { try await Task.sleep(for: .milliseconds(delay)) }
+                if delay > 0 { try await inputDelay(delay, view: view, window: window) }
                 view.otherMouseUp(with: try mouse(.otherMouseUp, n))
             default:
                 view.mouseDown(with: try mouse(.leftMouseDown, n, 1))
-                if delay > 0 { try await Task.sleep(for: .milliseconds(delay)) }
+                if delay > 0 { try await inputDelay(delay, view: view, window: window) }
                 view.mouseUp(with: try mouse(.leftMouseUp, n))
             }
         }

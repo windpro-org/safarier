@@ -44,6 +44,10 @@ PAGES = {
         <input id=plain><input id=limited maxlength=3>
         <input id=formatted oninput="edits++; this.value=this.value.toUpperCase()">
         <input id=canceled onbeforeinput="return false">
+        <input id=keep value="original" onbeforeinput="return false">
+        <div id=placeholder contenteditable><p><br></p></div>
+        <div id=clearable contenteditable onkeydown="event.preventDefault()"
+             oninput="this.dataset.edits=Number(this.dataset.edits||0)+1">original</div>
         <div id=rich contenteditable oninput="this.append('&#8203;')">Text</div>""",
     "/panel": """
         <input id=first><script>
@@ -237,6 +241,11 @@ async def verify(client, origins, folder):
     assert await read("edits") == 1
     await call("type", selector="#canceled", value="blocked", timeout=400, error=True)
     assert await read("canceled.value") == ""
+    await call("type", selector="#keep", value="", timeout=400, error=True)
+    assert await read("keep.value") == "original"
+    for selector in ("#placeholder", "#clearable", "#clearable"):
+        await call("type", selector=selector, value="", timeout=1500)
+    assert await read("[placeholder.textContent,clearable.textContent,clearable.dataset.edits]") == ["", "", "1"]
     for count, options in enumerate([dict(button="right"), dict(modifiers=["Control"])], 1):
         await call("click", selector="#menuTarget", timeout=1500, **options)
         await call("wait", timeout=120)

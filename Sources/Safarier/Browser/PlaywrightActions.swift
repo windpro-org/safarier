@@ -69,7 +69,13 @@ extension PlaywrightDriver {
             if (result === 'done') return {};
             if (result !== 'needsinput' || field !== field.getRootNode().activeElement) return null;
             const text = field instanceof HTMLInputElement ? p.value.replace(/[\\r\\n]/g, '') : p.value;
-            if (!text && !(field.isContentEditable ? field.innerText : field.value)) return {};
+            if (!text) {
+                // A single placeholder break may make an empty editor's innerText a newline.
+                const empty = field.isContentEditable
+                    ? !field.textContent && !field.querySelector(':not(p,div,span,br)') && field.querySelectorAll('br').length <= 1
+                    : !field.value;
+                if (empty) return {};
+            }
             // Observe the native edit before page listeners format or replace the field.
             // The temporary entry lives only in this isolated world.
             const record = {accepted:false, dispose() {
@@ -196,7 +202,7 @@ extension PlaywrightDriver {
         let args = ["token": token]
         do {
             if text.isEmpty {
-                try await sendInput(view, "keyboardPress", ["key": "Backspace"], deadline)
+                try await sendInput(view, "deleteSelection", [:], deadline)
             } else {
                 try await sendInput(view, "keyboardInsertText", ["text": text], deadline)
             }

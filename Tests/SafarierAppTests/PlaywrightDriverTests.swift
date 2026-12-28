@@ -52,16 +52,15 @@ final class PlaywrightDriverTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: root) }
         let session = try session(at: root)
         let driver = PlaywrightDriver(session: session, output: FileHandle.nullDevice)
-        let frame = NSRect(x: 0, y: 0, width: 200, height: 100)
-        let view = BrowserWebView(frame: frame, configuration: session.configuration)
-        let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.contentView = view
-        defer { window.contentView = nil; window.close() }
+        let page = session.openWindow(url: nil, background: true)
+        defer { page.window.close() }
+        let view = page.webView
         let start = NSPoint(x: 20, y: 30)
         driver.cursors[ObjectIdentifier(view)] = start
         let invalid: [PlaywrightDriver.Message] = [
-            ["x": 5.0], ["x": -1.0, "y": 10.0], ["x": 200.0, "y": 30.0], ["x": 2.0, "y": 100.0],
+            ["x": 5.0], ["x": -1.0, "y": 10.0],
+            ["x": Double(view.bounds.width / view.pageZoom + 1), "y": 30.0],
+            ["x": 2.0, "y": Double(view.bounds.height / view.pageZoom + 1)],
             ["x": 5.0, "y": 6.0, "steps": 0], ["x": 5.0, "y": 6.0, "steps": 1001],
             ["x": 5.0, "y": 6.0, "steps": 1.5]
         ]
@@ -75,6 +74,28 @@ final class PlaywrightDriverTests: XCTestCase {
             }
             XCTAssertEqual(driver.cursors[ObjectIdentifier(view)], start)
         }
+    }
+
+    func testClosedPageRejectsInputWithoutRecreatingCursor() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let session = try session(at: root)
+        let driver = PlaywrightDriver(session: session, output: FileHandle.nullDevice)
+        let page = session.openWindow(url: nil, background: true)
+        let view = page.webView
+        page.window.close()
+        XCTAssertTrue(session.openControllers.isEmpty)
+        let input: PlaywrightDriver.Message = ["x": 10.0, "y": 20.0, "key": "a", "text": "test",
+                                               "deltaX": 0.0, "deltaY": 10.0]
+        for method in ["mouseMove", "mouseClick", "mouseWheel", "keyboardPress", "keyboardInsertText"] {
+            do {
+                try await driver.sendInput(view, method, input, Date(timeIntervalSinceNow: 1))
+                XCTFail("Closed page accepted " + method)
+            } catch let error as PlaywrightDriver.Failure {
+                XCTAssertEqual(error.reason, "Page closed")
+            }
+        }
+        XCTAssertTrue(driver.cursors.isEmpty)
     }
 
     func testStorageOriginsExcludePathsAndRetainSchemeAndPort() throws {

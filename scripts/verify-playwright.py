@@ -106,6 +106,40 @@ async def verify_clipping(page):
         assert await page.evaluate("hits.splice(0)") == [name, name]
 
 
+async def verify_input_interruption(context, operation):
+    page = await context.new_page()
+    assert len(context.pages) == 2
+    await page.wait_for_load_state(timeout=5000)
+    await page.evaluate("""name => {
+        document.body.innerHTML = '<button id="target">Target</button>';
+        const mark = () => { document.body.id = 'started'; };
+        if (name === 'move') document.onmousemove = mark;
+        if (name === 'press') target.onkeydown = mark;
+        if (name === 'click') {
+            target.onmousemove = () => { target.dataset.moved = 'yes'; };
+            target.onmousedown = mark;
+        }
+    }""", operation)
+    if operation == "move":
+        sender = page.mouse.move(500, 300, steps=1000)
+    elif operation == "click":
+        sender = page.click("#target", delay=1800)
+    else:
+        sender = page.press("#target", "x", delay=1800)
+    action = asyncio.create_task(sender)
+    await page.wait_for_selector("body#started", state="attached", timeout=1500)
+    if operation == "click":
+        assert await page.evaluate("target.dataset.moved") == "yes"
+    await page.close()
+    try:
+        await asyncio.wait_for(action, 1)
+    except Error as error:
+        assert "closed" in str(error).lower(), error
+    else:
+        raise AssertionError(f"{operation} continued after closing the page")
+    assert len(context.pages) == 1
+
+
 async def verify():
     with tempfile.TemporaryDirectory() as root:
         os.environ["SAFARIER_HOME"] = root
@@ -203,22 +237,8 @@ async def verify():
                 await child.wait_for_load_state(timeout=5000)
                 assert child.url == url + "child" and await child.evaluate("window.opener !== null")
                 await child.close()
-                second = await context.new_page()
-                assert len(context.pages) == 2
-                await second.wait_for_load_state(timeout=5000)
-                await second.evaluate("""() => {
-                    document.onmousemove = () => { document.body.id = 'moving'; };
-                }""")
-                moving = asyncio.create_task(second.mouse.move(500, 300, steps=1000))
-                await second.wait_for_selector("body#moving", state="attached", timeout=1500)
-                await second.close()
-                try:
-                    await asyncio.wait_for(moving, 1)
-                except Error as error:
-                    assert "closed" in str(error).lower(), error
-                else:
-                    raise AssertionError("Mouse movement continued after closing the page")
-                assert len(context.pages) == 1
+                for operation in ("move", "click", "press"):
+                    await verify_input_interruption(context, operation)
 
                 await page.goto(url + "pushed#section", timeout=2500)
                 assert page.url == url + "pushed#section"
