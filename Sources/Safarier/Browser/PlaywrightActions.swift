@@ -94,6 +94,17 @@ extension PlaywrightDriver {
     const b = el.getBoundingClientRect();
     let left = Math.max(b.left,0), right = Math.min(b.right,innerWidth);
     let top = Math.max(b.top,0), bottom = Math.min(b.bottom,innerHeight);
+    const point = force => {
+        const x = p.position ? b.left + el.clientLeft + p.position.x : (left+right)/2;
+        const y = p.position ? b.top + el.clientTop + p.position.y : (top+bottom)/2;
+        if (x < left || x >= right || y < top || y >= bottom) return null;
+        return force || lib.expectHitTarget({x,y}, el)==='done' ? {x,y} : null;
+    };
+    // Prefer WebKit's actual hit over inferred clips. Only search for a clipped
+    // portion if the viewport point misses, even when the action is forced.
+    const direct = point(false);
+    if (direct) return direct;
+
     // Out-of-flow boxes escape overflow clips between them and their containing
     // block. Let WebKit resolve the block, including transformed fixed ancestors.
     const clipParent = node => {
@@ -124,14 +135,10 @@ extension PlaywrightDriver {
             bottom = Math.min(bottom, rect.top + (node.clientTop + node.clientHeight) * scale);
         }
     }
-    const x = p.position ? b.left + el.clientLeft + p.position.x : (left+right)/2;
-    const y = p.position ? b.top + el.clientTop + p.position.y : (top+bottom)/2;
-    if (x < left || x >= right || y < top || y >= bottom ||
-        (!p.force && lib.expectHitTarget({x,y},el) !== 'done')) {
-        el.scrollIntoView({block:'center',inline:'center',behavior:'instant'});
-        return null;
-    }
-    return {x,y};
+    const clipped = point(p.force);
+    if (clipped) return clipped;
+    el.scrollIntoView({block:'center',inline:'center',behavior:'instant'});
+    return null;
     """
 
     func interact(_ tab: BrowserWindowController, _ method: String, _ p: Message,

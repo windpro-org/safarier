@@ -105,6 +105,34 @@ async def verify_clipping(page):
         await page.click(selector, force=True, timeout=1500)
         assert await page.evaluate("hits.splice(0)") == [name, name]
 
+    # A static body can be offsetParent even when it does not contain the box.
+    # SVG has no HTML offsetParent. Both visible targets must pass native hit tests.
+    await page.evaluate("""() => {
+        document.body.innerHTML = `<style>html,body{overflow:hidden}body{height:12px;margin:0}</style>
+            <button id=outside style="position:absolute;left:250px;top:155px">Open</button>
+            <div style="overflow:hidden;width:20px;height:20px">
+                <svg id=icon width=60 height=44 style="position:fixed;top:166px;left:330px">
+                    <rect width="60" height="44" fill="green"/>
+                </svg>
+            </div>
+            <div id=cover style="position:fixed;left:410px;top:155px;width:140px;height:60px;z-index:2"></div>
+            <button id=covered style="position:fixed;left:425px;top:160px">Covered</button>`;
+        for (const id of ['outside', 'icon', 'covered']) {
+            document.getElementById(id).onclick = () => hits.push(id);
+        }
+    }""")
+    for selector in ("#outside", "#icon"):
+        await page.hover(selector, timeout=1500)
+        await page.click(selector, timeout=1500)
+        await page.click(selector, force=True, timeout=1500)
+    try:
+        await page.click("#covered", timeout=300)
+    except Error as error:
+        assert "timeout" in str(error).lower(), error
+    else:
+        raise AssertionError("An obstructed button was reported as clickable")
+    assert await page.evaluate("hits") == ["outside", "outside", "icon", "icon"]
+
 
 async def verify_input_interruption(context, operation):
     page = await context.new_page()
