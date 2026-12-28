@@ -374,6 +374,7 @@ final class PlaywrightDriver {
             else { throw Failure("Navigation refused") }
             if try await changeFragment(in: view, to: url) {
                 reportURL(tab)
+                try await waitForReadiness(tab, until: waitUntil, deadline: deadline)
                 return [:]
             }
             guard tab.load(url, referer: p["referer"] as? String) else { throw Failure("Navigation refused") }
@@ -406,7 +407,33 @@ final class PlaywrightDriver {
         }
         try visit.result?.get()
         let received = tab.managedResponse ?? expectedItem.flatMap { responses[$0] }
-        if waitUntil == "domcontentloaded" {
+        try await waitForReadiness(tab, until: waitUntil, deadline: deadline)
+        guard let response = received, let url = response.url?.absoluteString,
+              let page = pageID(tab) else { return [:] }
+        let key = UUID().uuidString
+        let headers = response.allHeaderFields.map { ["name": String(describing: $0.key), "value": String(describing: $0.value)] }
+        let timing = Dictionary(uniqueKeysWithValues: ["startTime", "domainLookupStart", "domainLookupEnd", "connectStart",
+            "secureConnectionStart", "connectEnd", "requestStart", "responseStart"].map { ($0, -1) })
+        create("Request", "request@" + key, ["url": url, "method": "GET", "resourceType": "document",
+               "frame": ref("frame@" + page), "headers": [], "isNavigationRequest": true], parent: "page@" + page)
+        create("Response", "response@" + key, ["url": url, "request": ref("request@" + key),
+               "status": response.statusCode, "statusText": Self.statusText(response.statusCode),
+               "timing": timing, "headers": headers, "fromServiceWorker": false], parent: "page@" + page)
+        return ["response": ref("response@" + key)]
+    }
+
+    // A fragment navigation has no new WKNavigation, but the document may
+    // still be loading after an earlier goto returned at commit.
+    private func waitForReadiness(_ tab: BrowserWindowController, until waitUntil: String,
+                                  deadline: Date) async throws {
+        let view = tab.webView
+        if waitUntil == "load" {
+            while view.isLoading {
+                guard pageID(tab) != nil else { throw Failure("Page closed") }
+                if Date() > deadline { throw Failure("Navigation timeout") }
+                try await Task.sleep(for: .milliseconds(20))
+            }
+        } else if waitUntil == "domcontentloaded" {
             while view.isLoading {
                 guard pageID(tab) != nil else { throw Failure("Page closed") }
                 do {
@@ -439,18 +466,6 @@ final class PlaywrightDriver {
                 try await Task.sleep(for: .milliseconds(40))
             }
         }
-        guard let response = received, let url = response.url?.absoluteString,
-              let page = pageID(tab) else { return [:] }
-        let key = UUID().uuidString
-        let headers = response.allHeaderFields.map { ["name": String(describing: $0.key), "value": String(describing: $0.value)] }
-        let timing = Dictionary(uniqueKeysWithValues: ["startTime", "domainLookupStart", "domainLookupEnd", "connectStart",
-            "secureConnectionStart", "connectEnd", "requestStart", "responseStart"].map { ($0, -1) })
-        create("Request", "request@" + key, ["url": url, "method": "GET", "resourceType": "document",
-               "frame": ref("frame@" + page), "headers": [], "isNavigationRequest": true], parent: "page@" + page)
-        create("Response", "response@" + key, ["url": url, "request": ref("request@" + key),
-               "status": response.statusCode, "statusText": Self.statusText(response.statusCode),
-               "timing": timing, "headers": headers, "fromServiceWorker": false], parent: "page@" + page)
-        return ["response": ref("response@" + key)]
     }
 
     static func statusText(_ status: Int) -> String {

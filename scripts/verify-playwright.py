@@ -7,6 +7,7 @@ from pathlib import Path
 import runpy
 import sys
 import tempfile
+import time
 from unittest.mock import patch
 import uuid
 
@@ -20,6 +21,19 @@ fixture = runpy.run_path(str(Path(__file__).with_name("smoke-test-package.py")))
 
 class NavigationSite(fixture["Site"]):
     def do_GET(self):
+        if self.path == "/stream":
+            self.server.stream_requests += 1
+            start = b"<!doctype html><div id=target></div>" + b" " * 2048
+            end = b"<script>window.tailSeen = true</script>"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(start) + len(end)))
+            self.end_headers()
+            self.wfile.write(start)
+            self.wfile.flush()
+            time.sleep(0.5)
+            self.wfile.write(end)
+            return
         if self.path == "/attachment":
             self.send_response(200)
             self.send_header("Content-Disposition", "attachment; filename=fixture.txt")
@@ -336,6 +350,12 @@ async def verify():
                 assert await page.evaluate("history.state?.modal ?? 0") == 0
                 await page.go_forward(timeout=2500)
                 assert await page.evaluate("history.state.modal") == 1
+                # A fragment must keep waiting for the original document after an early commit.
+                site.stream_requests = 0
+                await page.goto(url + "stream", wait_until="commit", timeout=5000)
+                assert await page.goto(url + "stream#target", wait_until="load", timeout=2500) is None
+                assert await page.evaluate("[document.readyState, !!window.tailSeen]") == ["complete", True]
+                assert site.stream_requests == 1
                 await page.goto(url + "landing", timeout=5000)
                 assert page.url == url + "dashboard", page.url
                 await page.goto(url + "policy", timeout=5000)
