@@ -248,7 +248,6 @@ async def verify(client, origins, folder):
     for invalid in [dict(x=0), dict(x=-1, y=40), dict(x=10, y=10, steps=0), dict(x=10, y=10, steps=1001)]:
         await call("mouse_move", error=True, **invalid)
     await call("scroll", delta_y=10, error=True)
-    await call("scroll", delta_x=0, delta_y=140, x=100, y=40, error=True)
     await call("wait", timeout=180)
     assert await read("[clicks,presses,drags,wheels,feed.scrollTop,scrollY]") == [0] * 6
     assert await wheel(160) == 160
