@@ -291,8 +291,12 @@ async def verify():
                 await page.wait_for_url(url, timeout=2500)
                 await page.go_forward(timeout=2500)
                 await page.wait_for_url("**/pushed", timeout=2500)
-                assert await page.goto(url + "pushed#section", timeout=2500) is None
-                await page.wait_for_url("**/pushed#section", timeout=2500)
+                # A new fragment preserves the active document even after history traversal.
+                before = fixture["requests"].count("/pushed")
+                for suffix in ("#", "#detail", "#section"):
+                    target = url + "pushed" + suffix
+                    assert await page.goto(target, timeout=2500) is None
+                    assert page.url == target and await page.evaluate("document.title") == "Safari"
 
                 async with context.expect_page(timeout=5000) as opened:
                     await page.evaluate("""() => {
@@ -304,7 +308,8 @@ async def verify():
                     }""")
                 popup = await opened.value
                 await popup.wait_for_load_state(timeout=5000)
-                assert popup.url == url + "popup" and await popup.title() == fixture["TITLE"]
+                result = (popup.url, await popup.title())
+                assert result == (url + "popup", fixture["TITLE"]), result
                 stale = await popup.wait_for_selector("body", state="attached", timeout=2000)
                 assert stale is not None
                 await popup.close()
@@ -319,8 +324,13 @@ async def verify():
                 for operation in ("move", "click", "press"):
                     await verify_input_interruption(context, operation)
 
-                await page.goto(url + "pushed#section", timeout=2500)
-                assert page.url == url + "pushed#section"
+                assert fixture["requests"].count("/pushed") == before
+                assert await page.evaluate("document.title") == "Safari"
+                # Repeating the exact URL, including the same fragment, loads a new document.
+                reloaded = await page.goto(url + "pushed#section", timeout=2500)
+                assert reloaded and reloaded.ok and page.url == url + "pushed#section"
+                assert fixture["requests"].count("/pushed") == before + 1
+                assert await page.title() == fixture["TITLE"]
                 await page.evaluate("history.pushState({modal: 1}, '', location.href)")
                 await page.go_back(timeout=2500)
                 assert await page.evaluate("history.state?.modal ?? 0") == 0

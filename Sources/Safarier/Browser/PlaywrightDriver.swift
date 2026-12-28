@@ -345,21 +345,38 @@ final class PlaywrightDriver {
                ns.code == WKError.javaScriptExceptionOccurred.rawValue
     }
 
+    // An explicit WKWebView.load can reload even when only the fragment changed.
+    // Confirm the live document and let WebKit perform its native in-page navigation.
+    private func changeFragment(in view: WKWebView, to url: URL) async throws -> Bool {
+        let target = url.absoluteString
+        guard let hash = target.firstIndex(of: "#"), let current = view.url?.absoluteString,
+              target != current, current.prefix(while: { $0 != "#" }) == target[..<hash] else { return false }
+        let changed = try await view.callAsyncJavaScript("""
+            if (location.href.split('#', 1)[0] !== base) return false;
+            location.assign(base + fragment);
+            return true;
+            """, arguments: ["base": String(target[..<hash]), "fragment": String(target[hash...])],
+            in: nil, contentWorld: .defaultClient)
+        return changed as? Bool == true
+    }
+
     private func navigate(_ tab: BrowserWindowController, _ method: String, _ p: Message, _ deadline: Date) async throws -> Message {
         let view = tab.webView
-        let previousURL = view.url
         let list = view.backForwardList
         var expectedItem: WKBackForwardListItem?
-        var repeatedFragment = false
         let navigation: WKNavigation?
         let waitUntil = p["waitUntil"] as? String ?? "load"
 
         switch method {
         case "goto":
             guard let raw = p["url"] as? String, let url = URL(string: raw),
-                  ["http", "https"].contains(url.scheme?.lowercased()), url.host != nil,
-                  tab.load(url, referer: p["referer"] as? String) else { throw Failure("Navigation refused") }
-            repeatedFragment = url.fragment != nil && url == previousURL
+                  ["http", "https"].contains(url.scheme?.lowercased()), url.host != nil
+            else { throw Failure("Navigation refused") }
+            if try await changeFragment(in: view, to: url) {
+                reportURL(tab)
+                return [:]
+            }
+            guard tab.load(url, referer: p["referer"] as? String) else { throw Failure("Navigation refused") }
             navigation = tab.managedNavigation
         case "goBack":
             expectedItem = list.backItem
@@ -380,9 +397,7 @@ final class PlaywrightDriver {
             guard pageID(tab) != nil else { throw Failure("Page closed") }
             if let cancellation = visit.cancellation, Date() >= cancellation.until { throw cancellation.failure }
             // pushState may create multiple entries with the exact same URL.
-            let traversed = expectedItem != nil && list.currentItem === expectedItem
-            if !visit.provisional, !view.isLoading, view.url != nil,
-               view.url != previousURL || traversed || repeatedFragment {
+            if let expectedItem, !visit.provisional, !view.isLoading, list.currentItem === expectedItem {
                 reportURL(tab)
                 return [:]
             }
