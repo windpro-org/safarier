@@ -32,8 +32,9 @@ final class PlaywrightDriverTests: XCTestCase {
         _ = NSApplication.shared
         let view = BrowserWebView(frame: .zero, configuration: WKWebViewConfiguration())
         let other = BrowserWebView(frame: .zero, configuration: WKWebViewConfiguration())
-        func event(age: TimeInterval = 0) throws -> NSEvent {
-            try XCTUnwrap(NSEvent.mouseEvent(with: .rightMouseDown, location: .zero, modifierFlags: [],
+        func event(age: TimeInterval = 0, controlClick: Bool = false) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.mouseEvent(with: controlClick ? .leftMouseDown : .rightMouseDown,
+                location: .zero, modifierFlags: controlClick ? [.control] : [],
                 timestamp: ProcessInfo.processInfo.systemUptime - age, windowNumber: 0,
                 context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
         }
@@ -53,6 +54,9 @@ final class PlaywrightDriverTests: XCTestCase {
         XCTAssertTrue(try keepsMenu(view))
         view.managedRightMouseDown(with: try event(), dismissMenuWithin: 10)
         view.rightMouseDown(with: try event())
+        XCTAssertTrue(try keepsMenu(view))
+        view.managedRightMouseDown(with: try event(), dismissMenuWithin: 10)
+        view.mouseDown(with: try event(controlClick: true))
         XCTAssertTrue(try keepsMenu(view))
     }
 
