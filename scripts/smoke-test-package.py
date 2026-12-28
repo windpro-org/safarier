@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Check the signed app with isolated profiles and an in-process SOCKS5 fixture."""
+import argparse
 import base64
+import fcntl
 from pathlib import Path
 import uuid
 import http.server
@@ -8,12 +10,14 @@ import json
 import os
 import re
 import shutil
+import signal
 import socket
 import socketserver
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 
 TITLE = "Safarier package smoke test"
 SITE = "smoke.safarier.test"
@@ -126,7 +130,8 @@ class App:
     def __init__(self, bundle, home):
         self.binary = os.path.join(bundle, "Contents/MacOS/Safarier")
         self.home = home
-        self.environment = dict(os.environ, SAFARIER_HOME=home)
+        self.environment = {k: v for k, v in os.environ.items() if not k.startswith("SAFARIER_")}
+        self.environment["SAFARIER_HOME"] = home
 
         Path(home).mkdir(mode=0o700)
 
@@ -155,11 +160,25 @@ class App:
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("archive", nargs="?")
+    source.add_argument("--manager", metavar="APP", help="check only the manager in an existing app bundle")
+    args = parser.parse_args()
     work = tempfile.mkdtemp(prefix="sfr-", dir="/tmp")
+    home = os.path.join(work, "home")
     try:
-        attempt(check, sys.argv[1], work)
+        if args.manager:
+            attempt(manager, App(os.path.abspath(args.manager), home))
+        else:
+            attempt(check, args.archive, work)
     finally:
-        shutil.rmtree(work, ignore_errors=True)
+        # A stale PID file is normal. A live lock must never disappear with the test directory.
+        owner = manager_owner(home)
+        if owner is None:
+            shutil.rmtree(work)
+        else:
+            fail(f"manager lock still held by {owner}, keeping test workspace {work}")
     step(f"{len(failures)} steps failed" if failures else "passed")
     sys.exit(1 if failures else 0)
 
@@ -225,17 +244,61 @@ def resolves_here(name):
         return False
 
 
-def manager(app):
-    step("manager")
-    process = subprocess.Popen([app.binary], env=app.environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+def manager_owner(home):
     try:
-        output, _ = process.communicate(timeout=8)
-    except subprocess.TimeoutExpired:
-        process.terminate()
-        process.communicate(timeout=20)
-        print("still running after 8 seconds")
-        return
-    fail(f"the manager ended by itself with {process.returncode}: {output[-2000:]}")
+        with Path(home, "locks", "manager.lock").open("rb") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return lock.read().strip().decode(errors="replace") or "unknown"
+    except FileNotFoundError:
+        pass
+    return None
+
+
+def manager(app, duration=8, grace=5):
+    step("manager")
+    # Pin the UI language for this process so a saved preference cannot relaunch it through LaunchServices.
+    command = [app.binary, "-AppleLanguages", "(en)", "-SafarierUILanguage", "en"]
+    interrupted = []
+
+    def interrupt(number, _frame):
+        interrupted.append(number)
+
+    # Defer cancellation across both Popen and wait. Only the child we started may be signalled.
+    previous = {s: signal.signal(s, interrupt) for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+    try:
+        with tempfile.TemporaryFile() as log:
+            process = subprocess.Popen(command, env=app.environment, stdin=subprocess.DEVNULL,
+                                       stdout=log, stderr=subprocess.STDOUT)
+            try:
+                deadline = time.monotonic() + duration
+                while not interrupted and process.poll() is None and time.monotonic() < deadline:
+                    time.sleep(0.1)
+                if interrupted:
+                    return
+                if process.poll() is not None:
+                    log.seek(0)
+                    fail(f"manager exited with {process.returncode}: {log.read()[-2000:].decode(errors='replace')}")
+                ready = Path(app.home, "locks", "manager.ready")
+                pid = str(process.pid)
+                if manager_owner(app.home) != pid or not ready.is_file() or ready.read_text().strip() != pid:
+                    fail(f"manager {process.pid} did not become ready in the test workspace")
+            finally:
+                if process.poll() is None:
+                    process.terminate()
+                    try:
+                        process.wait(timeout=grace)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                        process.wait(timeout=grace)
+                        fail(f"manager {process.pid} did not stop after SIGTERM and had to be killed")
+    finally:
+        for number, handler in previous.items():
+            signal.signal(number, handler)
+        if interrupted:
+            raise SystemExit(128 + interrupted[0])
+    print(f"manager {process.pid} ready and stopped")
 
 
 def proxy_down(app, profile, url):
@@ -251,4 +314,10 @@ def proxy_down(app, profile, url):
 
 
 if __name__ == "__main__":
+    # During archive checks a signal must unwind subprocess.run and the temporary workspace too.
+    def stop(number, _frame):
+        raise SystemExit(128 + number)
+
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGHUP, stop)
     main()
