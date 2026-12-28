@@ -42,7 +42,8 @@ extension PlaywrightDriver {
             repeat {
                 guard Date() < deadline else { throw Failure("Storage snapshot timeout") }
                 try await Task.sleep(for: .milliseconds(15))
-            } while reader.isLoading || reader.url?.host != base.host || reader.url?.port != base.port
+            } while reader.isLoading || reader.url?.scheme != base.scheme ||
+                    reader.url?.host != base.host || reader.url?.port != base.port
             let source = """
             if (location.origin !== expected) throw new Error("Storage origin changed");
             const module = {};

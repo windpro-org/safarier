@@ -43,13 +43,15 @@ final class ManagedDownload: NSObject, WKDownloadDelegate {
 
 extension PlaywrightDriver {
     func captureDownload(_ tab: BrowserWindowController, _ download: WKDownload) -> Bool {
-        guard let id = pageID(tab), let root = fileRoot, downloadPages.remove(id) != nil else { return false }
+        guard let root = fileRoot else { return false }
+        let owner = pageID(tab).map(downloadPages.contains) == true ? tab : (tab.managedOpener ?? tab)
+        guard let id = pageID(owner), downloadPages.contains(id) else { return false }
         let guid = "artifact@" + UUID().uuidString
         let item = ManagedDownload(download, target: root.appendingPathComponent(guid))
         downloads[guid] = item
         item.onStart = { [weak self, weak item] name in
             guard let self, let item else { return }
-            guard self.downloads[guid] != nil, self.pageID(tab) == id else {
+            guard self.downloads[guid] != nil, self.pageID(owner) == id else {
                 self.downloads[guid] = nil
                 Task { await item.cancel() }
                 return
@@ -59,6 +61,12 @@ extension PlaywrightDriver {
                 "url": item.download.originalRequest?.url?.absoluteString ?? "", "suggestedFilename": name])
         }
         download.delegate = item
+        if owner !== tab {
+            // Do not leave an uncommitted blank tab behind a target=_blank attachment.
+            Task { @MainActor [weak tab] in
+                if tab?.managedOpener === owner { tab?.window.close() }
+            }
+        }
         return true
     }
 
@@ -124,22 +132,25 @@ extension PlaywrightDriver {
         guard Date() < deadline else { throw Failure("Upload timeout") }
         choices[key] = urls
         let query: Message = ["selector": selector, "strict": strict]
-        _ = try await queryPage(view, query, """
+        // Capture the native change before a component clears or unmounts the input.
+        // The selected File can outlive its DOM node and still needs its backing bytes.
+        let delivered = try await queryPage(view, query, """
             if (!el || el.type !== 'file' || (count > 1 && !el.multiple)) throw new Error('Invalid file input');
-            el.showPicker();
-            return true;
-            """, extra: ["count": urls.count])
-        while Date() < deadline {
-            if choices[key] == nil {
-                let result = try await queryPage(view, query, "return el && Array.from(el.files, f => f.name)")
-                if result as? [String] == urls.map(\.lastPathComponent) {
-                    accepted = true
-                    return
-                }
+            let timer, changed;
+            try {
+                return await new Promise(resolve => {
+                    changed = event => { if (event.isTrusted) resolve(true); };
+                    el.addEventListener('change', changed, true);
+                    timer = setTimeout(() => resolve(false), budget);
+                    el.showPicker();
+                });
+            } finally {
+                el.removeEventListener('change', changed, true);
+                clearTimeout(timer);
             }
-            try await Task.sleep(for: .milliseconds(25))
-        }
-        throw Failure("File selection timeout")
+            """, extra: ["count": urls.count, "budget": min(deadline.timeIntervalSinceNow * 1000, Double(Int32.max))])
+        guard delivered as? Bool == true, choices[key] == nil else { throw Failure("File selection timeout") }
+        accepted = true
     }
 
     func chosenFiles(_ view: WKWebView, frame: WKFrameInfo) -> [URL]? {

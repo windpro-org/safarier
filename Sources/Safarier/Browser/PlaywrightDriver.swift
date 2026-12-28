@@ -32,22 +32,35 @@ final class PlaywrightDriver {
     private lazy var parser = JSContext()
 
     private final class Visit {
-        let page: ObjectIdentifier
+        var navigation: WKNavigation
         var provisional = false
+        var committed = false
+        var cancellation: (failure: Failure, until: Date)?
         let commitOnly: Bool
         var result: Result<Void, Failure>?
-        init(_ controller: BrowserWindowController, commitOnly: Bool) {
-            self.page = ObjectIdentifier(controller)
+        init(_ navigation: WKNavigation, commitOnly: Bool) {
+            self.navigation = navigation
             self.commitOnly = commitOnly
         }
     }
-    private var visits: [WKNavigation: Visit] = [:]
+    private var visits: [ObjectIdentifier: Visit] = [:]
 
     func complete(_ navigation: WKNavigation?, committed: Bool = false, error: Error? = nil) {
-        guard let navigation, let visit = visits[navigation], visit.result == nil,
-              !committed || visit.commitOnly else { return }
+        guard let navigation, let visit = visits.values.first(where: { $0.navigation === navigation }),
+              visit.result == nil else { return }
+        if committed {
+            visit.committed = true
+            if !visit.commitOnly { return }
+        }
         if let error {
-            visit.result = .failure(Failure("WebKit navigation failed: " + error.localizedDescription))
+            let failure = Failure("WebKit navigation failed: " + error.localizedDescription)
+            let ns = error as NSError
+            if visit.committed && ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled {
+                // A replacement can start just after the previous document reports cancellation.
+                visit.cancellation = (failure, Date(timeIntervalSinceNow: 0.25))
+                return
+            }
+            visit.result = .failure(failure)
         } else {
             visit.result = .success(())
         }
@@ -121,6 +134,7 @@ final class PlaywrightDriver {
     func opened(_ controller: BrowserWindowController) {
         guard initialized, pageID(controller) == nil else { return }
         let id = UUID().uuidString
+        keepsContextOpen = false
         pages[id] = controller
         rememberOrigin(controller.webView.url)
         // WebKit owns popup loads, including the opener and its initial navigation.
@@ -153,7 +167,16 @@ final class PlaywrightDriver {
     }
 
     func started(_ controller: BrowserWindowController, navigation: WKNavigation?) {
-        if let navigation { visits[navigation]?.provisional = true }
+        if let navigation, let visit = visits[ObjectIdentifier(controller)], visit.result == nil {
+            // Inline redirects may abandon a committed document without didFinish or didFail.
+            // Never adopt an error page following a failed provisional load.
+            if visit.committed && visit.navigation !== navigation {
+                visit.navigation = navigation
+                visit.committed = false
+                visit.cancellation = nil
+            }
+            if visit.navigation === navigation { visit.provisional = true }
+        }
         guard let id = pageID(controller) else { return }
         domReady.remove(id)
         for state in ["commit", "domcontentloaded", "load"] { event("frame@" + id, "loadstate", ["remove": state]) }
@@ -172,6 +195,7 @@ final class PlaywrightDriver {
     }
 
     func committed(_ controller: BrowserWindowController) {
+        controller.managedOpener = nil
         guard let id = pageID(controller) else { return }
         choices[ObjectIdentifier(controller.webView)] = nil
         rememberOrigin(controller.webView.url)
@@ -192,7 +216,7 @@ final class PlaywrightDriver {
     }
 
     func terminated(_ controller: BrowserWindowController) {
-        for visit in visits.values where visit.page == ObjectIdentifier(controller) && visit.result == nil {
+        if let visit = visits[ObjectIdentifier(controller)], visit.result == nil {
             visit.result = .failure(Failure("Web content process terminated"))
         }
         if let id = pageID(controller) { event("page@" + id, "crash") }
@@ -242,7 +266,6 @@ final class PlaywrightDriver {
             event(guid, "__dispose__")
             return [:]
         case "newPage" where guid == "context":
-            keepsContextOpen = false
             let controller = session.openTab(in: session.frontmostController, url: nil)
             guard let id = pageID(controller) else { throw Failure("Page unavailable") }
             return ["page": ref("page@" + id)]
@@ -293,6 +316,15 @@ final class PlaywrightDriver {
         return [:]
     }
 
+    // A main-frame document can disappear between two readiness checks. Retry only
+    // observations, never dispatched input, user expressions or a real JS exception.
+    static func contextChanged(_ error: Error) -> Bool {
+        let ns = error as NSError
+        guard ns.domain == WKErrorDomain, ns.userInfo["WKJavaScriptExceptionMessage"] == nil else { return false }
+        return ns.code == WKError.javaScriptInvalidFrameTarget.rawValue ||
+               ns.code == WKError.javaScriptExceptionOccurred.rawValue
+    }
+
     private func navigate(_ tab: BrowserWindowController, _ method: String, _ p: Message, _ deadline: Date) async throws -> Message {
         let view = tab.webView
         let previousURL = view.url
@@ -319,11 +351,14 @@ final class PlaywrightDriver {
         guard let navigation else { return [:] }
         // isLoading may still be false before WebKit starts a provisional load.
         // A subsequent internal error page must never complete the original visit.
-        let visit = Visit(tab, commitOnly: ["commit", "domcontentloaded"].contains(waitUntil))
-        visits[navigation] = visit
-        defer { visits[navigation] = nil }
+        let tabKey = ObjectIdentifier(tab)
+        let visit = Visit(navigation, commitOnly: ["commit", "domcontentloaded"].contains(waitUntil))
+        visits[tabKey]?.result = .failure(Failure("Navigation superseded"))
+        visits[tabKey] = visit
+        defer { if visits[tabKey] === visit { visits[tabKey] = nil } }
         while visit.result == nil {
             guard pageID(tab) != nil else { throw Failure("Page closed") }
+            if let cancellation = visit.cancellation, Date() >= cancellation.until { throw cancellation.failure }
             // pushState may create multiple entries with the exact same URL.
             let traversed = expectedItem != nil && list.currentItem === expectedItem
             if !visit.provisional, !view.isLoading, view.url != nil,
@@ -338,9 +373,12 @@ final class PlaywrightDriver {
         let received = tab.managedResponse ?? expectedItem.flatMap { responses[$0] }
         if waitUntil == "domcontentloaded" {
             while view.isLoading {
-                let ready = try await view.callAsyncJavaScript("return document.readyState !== 'loading'",
-                    arguments: [:], in: nil, contentWorld: .defaultClient)
-                if ready as? Bool == true { break }
+                guard pageID(tab) != nil else { throw Failure("Page closed") }
+                do {
+                    let ready = try await view.callAsyncJavaScript("return document.readyState !== 'loading'",
+                        arguments: [:], in: nil, contentWorld: .defaultClient)
+                    if ready as? Bool == true { break }
+                } catch where Self.contextChanged(error) { }
                 if Date() > deadline { throw Failure("DOMContentLoaded timeout") }
                 try await Task.sleep(for: .milliseconds(20))
             }
@@ -354,10 +392,15 @@ final class PlaywrightDriver {
             while Date().timeIntervalSince(since) < 0.5 {
                 if Date() > deadline { throw Failure("Network idle timeout") }
                 guard pageID(tab) != nil else { throw Failure("Page closed") }
-                let stamp = try await view.callAsyncJavaScript(
-                    "return performance.getEntriesByType('resource').reduce((t,r)=>Math.max(t,r.responseEnd),0)",
-                    arguments: [:], in: nil, contentWorld: .defaultClient) as? Double
-                if view.isLoading || stamp != previous { since = Date(); previous = stamp }
+                do {
+                    let stamp = try await view.callAsyncJavaScript(
+                        "return performance.getEntriesByType('resource').reduce((t,r)=>Math.max(t,r.responseEnd),0)",
+                        arguments: [:], in: nil, contentWorld: .defaultClient) as? Double
+                    if view.isLoading || stamp != previous { since = Date(); previous = stamp }
+                } catch where Self.contextChanged(error) {
+                    since = Date()
+                    previous = nil
+                }
                 try await Task.sleep(for: .milliseconds(40))
             }
         }

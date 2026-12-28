@@ -82,7 +82,7 @@ extension PlaywrightDriver {
         view.scrollWheel(with: event)
     }
 
-    func sendInput(_ view: WKWebView, _ method: String, _ p: Message, _ deadline: Date) async throws {
+    func sendInput(_ view: BrowserWebView, _ method: String, _ p: Message, _ deadline: Date) async throws {
         guard let window = view.window else { throw Failure("Page closed") }
         let delay = p["delay"] as? Double ?? 0
         let count = p["clickCount"] as? Int ?? 1
@@ -120,9 +120,10 @@ extension PlaywrightDriver {
         if method == "mouseMove" { return }
         window.makeFirstResponder(view)
         for n in 1...count {
-            switch p["button"] as? String {
+            let button = p["button"] as? String ?? "left"
+            switch button == "left" && flags.contains(.control) ? "right" : button {
             case "right":
-                view.rightMouseDown(with: try mouse(.rightMouseDown, n, 1))
+                view.managedRightMouseDown(with: try mouse(.rightMouseDown, n, 1))
                 if delay > 0 { try await Task.sleep(for: .milliseconds(delay)) }
                 view.rightMouseUp(with: try mouse(.rightMouseUp, n))
             case "middle":

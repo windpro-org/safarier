@@ -68,20 +68,51 @@ extension PlaywrightDriver {
             const result = lib.fill(field,p.value);
             if (result === 'done') return {};
             if (result !== 'needsinput' || field !== field.getRootNode().activeElement) return null;
-            return {insert:true};
+            const text = field instanceof HTMLInputElement ? p.value.replace(/[\\r\\n]/g, '') : p.value;
+            if (!text && !(field.isContentEditable ? field.innerText : field.value)) return {};
+            // Observe the native edit before page listeners format or replace the field.
+            // The temporary entry lives only in this isolated world.
+            const record = {accepted:false, dispose() {
+                field.removeEventListener('input', observe, true);
+                delete globalThis[token];
+            }};
+            function observe(e) {
+                if (e.isTrusted) record.accepted = true;
+            }
+            field.addEventListener('input', observe, true);
+            globalThis[token] = record;
+            return {insert:text};
         }
     }
     if (!visible || (!p.force && method === 'click' && !lib.elementState(el,'enabled').matches)) return null;
     const b = el.getBoundingClientRect();
-    const left = Math.max(b.left,0), right = Math.min(b.right,innerWidth);
-    const top = Math.max(b.top,0), bottom = Math.min(b.bottom,innerHeight);
+    let left = Math.max(b.left,0), right = Math.min(b.right,innerWidth);
+    let top = Math.max(b.top,0), bottom = Math.min(b.bottom,innerHeight);
+    // getBoundingClientRect ignores clipping by scrolling ancestors.
+    const parent = node => node.assignedSlot || node.parentElement || node.getRootNode().host;
+    for (let node=parent(el); node && node!==document.documentElement; node=parent(node)) {
+        const style = getComputedStyle(node);
+        if (style.display==='contents' || style.display==='inline') continue;
+        if (style.overflowX==='visible' && style.overflowY==='visible') continue;
+        const rect = node.getBoundingClientRect();
+        if (style.overflowX!=='visible') {
+            const scale = rect.width / (node.offsetWidth || rect.width || 1);
+            left = Math.max(left, rect.left + node.clientLeft * scale);
+            right = Math.min(right, rect.left + (node.clientLeft + node.clientWidth) * scale);
+        }
+        if (style.overflowY!=='visible') {
+            const scale = rect.height / (node.offsetHeight || rect.height || 1);
+            top = Math.max(top, rect.top + node.clientTop * scale);
+            bottom = Math.min(bottom, rect.top + (node.clientTop + node.clientHeight) * scale);
+        }
+    }
     const x = p.position ? b.left + el.clientLeft + p.position.x : (left+right)/2;
     const y = p.position ? b.top + el.clientTop + p.position.y : (top+bottom)/2;
-    if (left >= right || top >= bottom || x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) {
+    if (x < left || x >= right || y < top || y >= bottom ||
+        (!p.force && lib.expectHitTarget({x,y},el) !== 'done')) {
         el.scrollIntoView({block:'center',inline:'center',behavior:'instant'});
         return null;
     }
-    if (!p.force && lib.expectHitTarget({x,y},el) !== 'done') return null;
     return {x,y};
     """
 
@@ -92,10 +123,16 @@ extension PlaywrightDriver {
             guard position["x"] is Double, position["y"] is Double else { throw Failure("Invalid click position") }
         }
         if ["press", "fill", "focus"].contains(method) { view.window?.makeFirstResponder(view) }
+        let token = method == "fill" ? UUID().uuidString : ""
         var previous: CGPoint?
         while Date() < deadline {
             guard pageID(tab) != nil else { throw Failure("Page closed") }
-            let result = try await queryPage(view, p, Self.locate, extra: ["method": method]) as? Message
+            let result: Message?
+            do {
+                result = try await queryPage(view, p, Self.locate, extra: ["method": method, "token": token]) as? Message
+            } catch where Self.contextChanged(error) && !(method == "setInputFiles" && p["payloads"] != nil) {
+                result = nil
+            }
             guard let result else {
                 previous = nil
                 try await Task.sleep(for: .milliseconds(40))
@@ -124,26 +161,8 @@ extension PlaywrightDriver {
                     if method == "click" { try await waitAfterInput(tab, p, deadline) }
                 }
             case "fill":
-                if result["insert"] as? Bool == true, let value = p["value"] as? String {
-                    if value.isEmpty {
-                        try await sendInput(view, "keyboardPress", ["key": "Backspace"], deadline)
-                    } else {
-                        try await sendInput(view, "keyboardInsertText", ["text": value], deadline)
-                    }
-                    // Observe acceptance without retyping into a re-rendered or canceled editor.
-                    let check = """
-                    const f = el && lib.retarget(el, 'follow-label');
-                    if (!f) return false;
-                    const text = f.isContentEditable ? f.innerText : f.value;
-                    const normalize = s => s.replace(/\\r\\n?/g, '\\n');
-                    return normalize(text) === normalize(p.value) ||
-                           (f.isContentEditable && text.trim().replace(/\\s+/g,' ') === p.value.trim().replace(/\\s+/g,' '));
-                    """
-                    while try await queryPage(view, p, check) as? Bool != true {
-                        guard pageID(tab) != nil else { throw Failure("Page closed") }
-                        if Date() >= deadline { throw Failure("Fill timeout: replacement was not accepted") }
-                        try await Task.sleep(for: .milliseconds(40))
-                    }
+                if let value = result["insert"] as? String {
+                    try await insert(value, into: tab, token: token, deadline: deadline)
                 }
             case "press":
                 try await sendInput(view, "keyboardPress", p, deadline)
@@ -158,6 +177,35 @@ extension PlaywrightDriver {
             return [:]
         }
         throw Failure(method + " timeout: selector did not become actionable")
+    }
+
+    private func insert(_ text: String, into tab: BrowserWindowController, token: String, deadline: Date) async throws {
+        let view = tab.webView
+        let args = ["token": token]
+        do {
+            if text.isEmpty {
+                try await sendInput(view, "keyboardPress", ["key": "Backspace"], deadline)
+            } else {
+                try await sendInput(view, "keyboardInsertText", ["text": text], deadline)
+            }
+            // Do not retry an insertion. A canceled beforeinput never produces an input event.
+            while true {
+                guard pageID(tab) != nil else { throw Failure("Page closed") }
+                let accepted = try await view.callAsyncJavaScript("""
+                    const record = globalThis[token];
+                    if (!record) throw new Error('Editor document changed');
+                    if (record.accepted) record.dispose();
+                    return record.accepted;
+                    """, arguments: args, in: nil, contentWorld: .defaultClient)
+                if accepted as? Bool == true { return }
+                if Date() >= deadline { throw Failure("Fill timeout: replacement was not accepted") }
+                try await Task.sleep(for: .milliseconds(25))
+            }
+        } catch {
+            _ = try? await view.callAsyncJavaScript("globalThis[token]?.dispose()",
+                arguments: args, in: nil, contentWorld: .defaultClient)
+            throw error
+        }
     }
 
     private func waitAfterInput(_ tab: BrowserWindowController, _ p: Message, _ deadline: Date) async throws {

@@ -117,6 +117,23 @@ async def verify():
                 assert await page.evaluate("document.title;") == "Safari"
                 assert await page.evaluate("const field = document.querySelector('input'); field.value;") == "Safari"
                 assert await page.evaluate("value => value + 1;", 41) == 42
+                await page.evaluate("""() => {
+                    const link = document.createElement("a");
+                    link.href = URL.createObjectURL(new Blob(["fixture"]));
+                    link.download = "managed-test.txt";
+                    link.id = "save";
+                    link.textContent = "Download";
+                    document.body.append(link);
+                }""")
+                downloads = asyncio.Queue()
+                listener = downloads.put_nowait
+                page.on("download", listener)
+                for _ in range(2):
+                    await page.click("#save", timeout=2500)
+                    item = await asyncio.wait_for(downloads.get(), 4)
+                    assert (await item.path()).read_bytes() == b"fixture"
+                    await item.delete()
+                page.remove_listener("download", listener)
                 await page.evaluate("history.pushState({}, '', '/pushed')")
                 await page.wait_for_url("**/pushed", timeout=2500)
                 await page.go_back(timeout=2500)

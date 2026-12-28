@@ -1,5 +1,8 @@
 import XCTest
 import AppKit
+import WebKit
+import SafarierCore
+import SafarierWebKit
 @testable import Safarier
 
 @MainActor
@@ -23,5 +26,64 @@ final class PlaywrightDriverTests: XCTestCase {
         XCTAssertEqual(try PlaywrightDriver.keySpec("Control++").1, "+")
         XCTAssertThrowsError(try PlaywrightDriver.keySpec("Ctrl+KeyX"))
         XCTAssertThrowsError(try PlaywrightDriver.keySpec("Unsupported"))
+    }
+
+    func testContextChangesDoNotHideSelectorErrors() {
+        let code = WKError.javaScriptExceptionOccurred.rawValue
+        XCTAssertTrue(PlaywrightDriver.contextChanged(NSError(domain: WKErrorDomain, code: code)))
+        XCTAssertTrue(PlaywrightDriver.contextChanged(NSError(domain: WKErrorDomain, code: WKError.javaScriptInvalidFrameTarget.rawValue)))
+        XCTAssertFalse(PlaywrightDriver.contextChanged(NSError(domain: WKErrorDomain, code: code,
+            userInfo: ["WKJavaScriptExceptionMessage": "Strict selector matched multiple elements"])))
+        XCTAssertFalse(PlaywrightDriver.contextChanged(NSError(domain: NSURLErrorDomain, code: code)))
+        XCTAssertFalse(PlaywrightDriver.contextChanged(NSError(domain: WKErrorDomain, code: WKError.webContentProcessTerminated.rawValue)))
+    }
+
+    private func session(at root: URL) throws -> BrowserSession {
+        _ = NSApplication.shared
+        let profile = Profile(name: "Playwright", mode: .ephemeral, spi: [])
+        let factory = WebViewConfigurationFactory(credentials: InMemoryCredentialStore())
+        let output = try factory.make(profile: profile, proxy: nil, processLanguages: [])
+        return BrowserSession(profile: profile, output: output, outboundDescription: "test",
+                              diagnostics: SPIDiagnostics(), workspace: SafarierWorkspace(root: root))
+    }
+
+    func testStorageOriginsExcludePathsAndRetainSchemeAndPort() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let session = try session(at: root)
+        let driver = PlaywrightDriver(session: session, output: FileHandle.nullDevice)
+        for url in ["about:blank", "file:///tmp/example", "https://example.test:443/a?q=1#s",
+                    "http://example.test:80/", "http://example.test:8080", "https://example.test/b"] {
+            driver.rememberOrigin(URL(string: url))
+        }
+        XCTAssertEqual(driver.origins, ["http://example.test", "http://example.test:8080", "https://example.test"])
+    }
+
+    func testRejectedUploadsReleaseTheirReservation() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let session = try session(at: root)
+        let driver = PlaywrightDriver(session: session, output: FileHandle.nullDevice)
+        let view = WKWebView(frame: .zero, configuration: session.configuration)
+        driver.fileRoot = root
+        let file = root.appendingPathComponent("sample.txt")
+        let link = root.appendingPathComponent("link")
+        try Data([1]).write(to: file)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: file)
+        let previous = 512 * 1024 * 1024 - 1
+        driver.retainedUploadBytes = previous
+        for (second, reason) in [(link, "Invalid upload"), (file, "Managed upload copies exceed")] {
+            do {
+                try await driver.chooseFiles(view, paths: [file.path, second.path], selector: "input",
+                                             strict: true, deadline: Date(timeIntervalSinceNow: 1))
+                XCTFail("Invalid upload reached the file picker")
+            } catch let error as PlaywrightDriver.Failure {
+                XCTAssertTrue(error.reason.hasPrefix(reason), error.reason)
+            }
+            XCTAssertTrue(driver.choices.isEmpty)
+            XCTAssertEqual(driver.retainedUploadBytes, previous)
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path).sorted(), ["link", "sample.txt"])
+        }
     }
 }

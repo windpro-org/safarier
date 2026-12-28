@@ -1164,8 +1164,27 @@ final class BrowserWebView: WKWebView {
     /// 每次右键「在新窗口 / 后台标签页中打开」加一；两秒后的复位只对同一次生效。
     private var openModeGeneration = 0
 
+    // WebKit opens the menu asynchronously with a different NSEvent. A real
+    // right click always supersedes a pending managed click on the same view.
+    private var managedMenuUntil: TimeInterval = 0
+
+    func managedRightMouseDown(with event: NSEvent) {
+        managedMenuUntil = event.timestamp + 2
+        super.rightMouseDown(with: event)
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        managedMenuUntil = 0
+        super.rightMouseDown(with: event)
+    }
+
     override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
         super.willOpenMenu(menu, with: event)
+        if ProcessInfo.processInfo.systemUptime < managedMenuUntil {
+            managedMenuUntil = 0
+            DispatchQueue.main.async { menu.cancelTrackingWithoutAnimation() }
+            return
+        }
         // 右键菜单的其它项由 WebKit 按进程语言（环境的语言设置）本地化，新加的项也跟着走，免得一半中文一半英文。
         BrowserContextMenu.customize(menu, target: self)
     }

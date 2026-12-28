@@ -11,6 +11,7 @@ import secrets
 import socket
 import sys
 import tempfile
+import time
 import uuid
 
 import httpx
@@ -32,6 +33,18 @@ URI = f"artifact://{SLOT}/"
 PAGES = {
     "/gate": "<p id=country>192.0.2.7 US</p>",
     "/stop": "<p id=country>192.0.2.8 FR</p>",
+    "/jump": '<img src="/slow"><script>setTimeout(()=>location.replace("/hop"),50)</script>',
+    "/hop": '<img src="/slow"><script>location.replace("/panel")</script>',
+    "/controls": """
+        <div style="overflow:auto;height:80px;width:250px" id=box>
+          <div style="height:260px"></div><button id=below onclick="hits++">nested</button>
+        </div>
+        <script>window.hits=window.menus=window.edits=0</script>
+        <button id=menuTarget oncontextmenu="menus++">Context</button>
+        <input id=plain><input id=limited maxlength=3>
+        <input id=formatted oninput="edits++; this.value=this.value.toUpperCase()">
+        <input id=canceled onbeforeinput="return false">
+        <div id=rich contenteditable oninput="this.append('&#8203;')">Text</div>""",
     "/panel": """
         <input id=first><script>
         window.keys=[]; first.onkeydown=e=>keys.push([e.key,e.code,first.selectionStart, first.selectionEnd]);
@@ -100,6 +113,10 @@ PAGES["/pending"] = PAGES["/ask"].replace(",250);", ",60000);")
 class Site(fixture["Site"]):
     def do_GET(self):
         fixture["requests"].append(self.path)
+        if self.path == "/slow":
+            time.sleep(0.6)
+            self.close_connection = True
+            return
         file = self.path == "/sample"
         data = b"fixture" if file else ("<!doctype html><meta charset=utf-8>" + PAGES.get(self.path, "")).encode()
         self.send_response(200)
@@ -165,6 +182,12 @@ async def verify(client, origins, folder):
     for tool, path in [("go_back", "/stop"), ("go_forward", "/gate")]:
         response = await call(tool, timeout=3000)
         assert response["status"] == 200 and response["url"].endswith(path), response
+    response = await call("navigate", url=origins[0]+"/jump", timeout=3000)
+    assert response["url"] == origins[0]+"/panel" and response["status"] == 200
+    await visible("#first")
+    assert await read("location.pathname") == "/panel"
+    await call("navigate", url=origins[0]+"/jump", wait_until="commit", timeout=3000)
+    await visible("#first")
     await goto("/panel", stage="networkidle")
     await call("press_key", key="Tab")
     await call("wait", timeout=120)
@@ -183,6 +206,29 @@ async def verify(client, origins, folder):
     await call("click", selector=button, timeout=2000)
     await visible("aside")
     assert (await call("screenshot")).startswith(b"\x89PNG")
+    await goto("/controls")
+    await call("click", selector="#below", timeout=1500)
+    assert await read("hits===1 && box.scrollTop>0")
+    await read("box.scrollTop=0")
+    await call("click", selector="#below", force=True, timeout=1500)
+    assert await read("hits===2 && box.scrollTop>0")
+    await read("box.scrollTop=below.offsetTop-box.offsetTop-box.clientHeight+6")
+    await call("click", selector="#below", timeout=1500)
+    assert await read("hits") == 3
+    for selector, value, expected in [
+        ("#plain", "a\nb", "ab"), ("#limited", "abcd", "abc"),
+        ("#formatted", "mixed", "MIXED"), ("#rich", "hello", "hello\u200b")
+    ]:
+        await call("type", selector=selector, value=value, timeout=1500)
+        actual = await read("((e)=>e.value ?? e.textContent)(document.querySelector(arg))", selector)
+        assert actual == expected, (selector, actual, expected)
+    assert await read("edits") == 1
+    await call("type", selector="#canceled", value="blocked", timeout=400, error=True)
+    assert await read("canceled.value") == ""
+    for count, options in enumerate([dict(button="right"), dict(modifiers=["Control"])], 1):
+        await call("click", selector="#menuTarget", timeout=1500, **options)
+        await call("wait", timeout=120)
+        assert await read("menus") == count
     await goto("/list")
     await call("scroll", delta_x=0, delta_y=140, x=200, error=True)
     assert await wheel(160) == 160
@@ -228,9 +274,19 @@ async def verify(client, origins, folder):
         await call("wait", timeout=320)
         actual = await read("[clicks,result]")
         assert actual == [0, expected], (actual, expected)
+    for change in ["e.target.value=''", "e.target.remove()"]:
+        await goto("/files")
+        await read("chooser.addEventListener('change',e=>{" + change + "})")
+        await call("upload", selector="#chooser", files=URI+"sample.txt", timeout=1800)
+        await call("wait", timeout=320)
+        assert await read("result") == [["sample.txt", "text/plain", "hello"]]
     output = folder / SLOT / "output"
     await call("download", selector="a", path=URI+"out.txt")
     assert (output / "out.txt").read_bytes() == b"fixture"
+    await read("document.querySelector('a').outerHTML='<a target=_blank href=/sample>Popup</a>'")
+    await call("download", selector="a", path=URI+"popup.txt")
+    assert (output / "popup.txt").read_bytes() == b"fixture"
+    assert {p["page_id"] for p in await call("list_pages")} == {original["page_id"], task["page_id"]}
     await goto("/photo")
     data = await call("screenshot", path=URI+"page.jpg", quality=85, clip=dict(x=0,y=0,width=120,height=100))
     assert data.startswith(b"\xff\xd8") and data == (output / "page.jpg").read_bytes()
