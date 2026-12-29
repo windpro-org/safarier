@@ -44,6 +44,18 @@ public struct Profile: Codable, Equatable, Identifiable, Sendable {
         managedPort.map { ProxySettings(id: id, name: "MCP", kind: .socks5, host: "127.0.0.1", port: $0) }
     }
 
+    /// MCP 右键后允许自动收起原生菜单的时间。0 表示保留菜单。
+    public static let defaultManagedMenuInterval: TimeInterval = 2
+    public static let managedMenuIntervalRange: ClosedRange<TimeInterval> = 0...10
+    public static let managedMenuIntervalStep: TimeInterval = 0.5
+    public private(set) var managedMenuInterval = Self.defaultManagedMenuInterval
+
+    public mutating func setManagedMenuInterval(_ seconds: TimeInterval) {
+        guard isManaged, Self.managedMenuIntervalRange.contains(seconds),
+              seconds.truncatingRemainder(dividingBy: Self.managedMenuIntervalStep) == 0 else { return }
+        managedMenuInterval = seconds
+    }
+
     // 丢弃旧出站可能导致意外直连。保留标记，直到用户显式选择新网络。
     public private(set) var needsNetworkSelection = false
     /// `MacDeviceModel.id`；nil 表示跟随系统。
@@ -144,7 +156,7 @@ public struct Profile: Codable, Equatable, Identifiable, Sendable {
     /// 旧版 JSON 只有 id/name/mode/createdAt（及可选 proxyID），新增字段（含 spi）缺失时使用默认值。
     private enum CodingKeys: String, CodingKey {
         case id, name, mode, proxyID, createdAt, languages, timeZoneIdentifier, startURL, notes, spi
-        case containerNetwork, managedPort, managedRegionVersion, needsNetworkSelection
+        case containerNetwork, managedPort, managedRegionVersion, managedMenuInterval, needsNetworkSelection
         case subscriptionID, nodeName, deviceModel, followProxyLanguages, followProxyTimeZone
         case customOutboundJSON, bypassSystemProxy, localNetworkInterface, hideApplePayCardStatus, startupTabs, allowsLocalNetworkAccess
     }
@@ -180,6 +192,9 @@ public struct Profile: Codable, Equatable, Identifiable, Sendable {
         followProxyTimeZone = try container.decodeIfPresent(Bool.self, forKey: .followProxyTimeZone) ?? false
         allowsLocalNetworkAccess = try container.decodeIfPresent(Bool.self, forKey: .allowsLocalNetworkAccess) ?? false
         if isManaged {
+            if let seconds = try? container.decode(TimeInterval.self, forKey: .managedMenuInterval) {
+                setManagedMenuInterval(seconds)
+            }
             managedRegionVersion = try container.decodeIfPresent(Int.self, forKey: .managedRegionVersion)
             applyManagedRegionDefaults()
         }
@@ -204,6 +219,7 @@ public struct Profile: Codable, Equatable, Identifiable, Sendable {
         try container.encode(hideApplePayCardStatus, forKey: .hideApplePayCardStatus)
         try container.encodeIfPresent(containerNetwork, forKey: .containerNetwork)
         try container.encodeIfPresent(managedPort, forKey: .managedPort)
+        if isManaged { try container.encode(managedMenuInterval, forKey: .managedMenuInterval) }
         try container.encodeIfPresent(managedRegionVersion, forKey: .managedRegionVersion)
         if needsNetworkSelection { try container.encode(true, forKey: .needsNetworkSelection) }
         try container.encodeIfPresent(deviceModel, forKey: .deviceModel)

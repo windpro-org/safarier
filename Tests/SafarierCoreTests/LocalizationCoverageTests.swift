@@ -349,7 +349,9 @@ private extension Array where Element == SwiftToken {
 
     /// SwiftUI 按 `LocalizedStringKey` 字面量查表的入口。只收单个字面量；插值和非字面量不在这里管。
     var swiftUITextSites: [LocalizationSite] {
-        let initializers: Set<String> = ["Text", "Button", "Label", "Section", "Toggle", "Picker", "ContentUnavailableView"]
+        let initializers: Set<String> = [
+            "Text", "Button", "Label", "Section", "Toggle", "Picker", "ContentUnavailableView", "LabeledContent", "Stepper",
+        ]
         let modifiers: Set<String> = ["help", "navigationTitle"]
         var sites: [LocalizationSite] = []
         for index in indices {

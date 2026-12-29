@@ -1164,18 +1164,23 @@ final class BrowserWebView: WKWebView {
     /// 每次右键「在新窗口 / 后台标签页中打开」加一；两秒后的复位只对同一次生效。
     private var openModeGeneration = 0
 
-    // WebKit opens the menu asynchronously with a different NSEvent. A real
-    // right click always supersedes a pending managed click on the same view.
+    // WebKit opens the menu asynchronously with a different NSEvent. A manual
+    // right click or Control-click supersedes a pending managed click on this view.
     private var managedMenuUntil: TimeInterval = 0
 
-    func managedRightMouseDown(with event: NSEvent) {
-        managedMenuUntil = event.timestamp + 2
+    func managedRightMouseDown(with event: NSEvent, dismissMenuWithin interval: TimeInterval) {
+        managedMenuUntil = interval > 0 ? event.timestamp + interval : 0
         super.rightMouseDown(with: event)
     }
 
     override func rightMouseDown(with event: NSEvent) {
         managedMenuUntil = 0
         super.rightMouseDown(with: event)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.control) { managedMenuUntil = 0 }
+        super.mouseDown(with: event)
     }
 
     override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {

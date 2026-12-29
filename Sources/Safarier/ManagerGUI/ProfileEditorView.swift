@@ -199,6 +199,28 @@ struct ProfileEditorView: View {
                         }
                     }
                 }
+
+                if original?.isManaged == true {
+                    Section {
+                        LabeledContent("原生右键菜单自动关闭时限") {
+                            let duration = L10n.text("%@ 秒", editor.values.managedMenuInterval.formatted())
+                            HStack(spacing: 8) {
+                                Text(duration).monospacedDigit()
+                                Stepper("原生右键菜单自动关闭时限", value: $editor.values.managedMenuInterval,
+                                        in: Profile.managedMenuIntervalRange, step: Profile.managedMenuIntervalStep)
+                                    .labelsHidden()
+                                    .accessibilityValue(Text(duration))
+                            }
+                            .fixedSize()
+                        }
+                    } header: {
+                        Text("MCP 自动化配置")
+                    } footer: {
+                        Text("MCP 右键或按住 Control 左击后，自动收起时限内弹出的第一个原生菜单。默认 2 秒，设为 0 可停用。下次启动环境时生效。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
             .formStyle(.grouped)
 
